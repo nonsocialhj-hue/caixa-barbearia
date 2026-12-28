@@ -81,8 +81,8 @@ function render(){
   if(!on){rStart();return}
   const sel=$('shopSel');if(document.activeElement!==sel||sel.options.length!==ids.length)sel.innerHTML=ids.map(i=>`<option value="${esc(i)}">${esc(shops[i].name)}</option>`).join('');sel.value=S;
   for(const b of $('tabs').children)b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
-  $('vDia').hidden=tab!=='dia';$('vMes').hidden=tab!=='mes';$('vCo').hidden=tab!=='contas';$('vAj').hidden=tab!=='ajustes';
-  tab==='dia'?rDay():tab==='mes'?rMonth():tab==='contas'?rBills():rSet()}
+  $('vDia').hidden=tab!=='dia';$('vMes').hidden=tab!=='mes';$('vCo').hidden=tab!=='contas';$('vGr').hidden=tab!=='graficos';$('vAj').hidden=tab!=='ajustes';
+  tab==='dia'?rDay():tab==='mes'?rMonth():tab==='contas'?rBills():tab==='graficos'?rGraf():rSet()}
 
 function rStart(){const fora=sess==='fora'||sess==='nova',T=$('startT'),P=$('startP');$('af').hidden=!fora;$('startF').hidden=!(sess==='dentro'&&loaded&&db);$('demoOn').hidden=sess==='nova'||sess==='espera'||sess==='dentro'&&!loaded;
   if(sess==='dentro'){if(loaded){T.textContent='Cadastre a sua barbearia';P.textContent='Falta só o nome para abrir o primeiro caixa.'}else{T.textContent='Abrindo o caixa…';P.textContent='Buscando os lançamentos salvos.'}return}
@@ -143,6 +143,37 @@ function rFind(s=sum(S,month+'-01',mEnd(month))){const nz=x=>String(x).normalize
   const l=s.list.filter(m=>nz([m.to,m.n,CO[m.c],CI[m.c]].join(' ')).includes(q)).sort((a,b)=>b.d<a.d?-1:1),t=l.reduce((x,m)=>x+(m.k==='in'?m.v:-m.v),0);
   $('mFind').innerHTML=l.length?`<li class="none">${l.length} lançamento${l.length>1?'s':''} no mês, saldo de ${R(t)}${l.length>50?'. Mostrando os 50 mais recentes':''}</li>`+l.slice(0,50).map(m=>mvRow(m,0,1)).join(''):none('Nada encontrado neste mês.')}
 
+/* ---------- gráficos de faturamento (entradas, sem reforço de troco) ---------- */
+let gSel='',G=null;
+const fat=d=>sum(S,d,d).in,mNome=m=>D(m+'-01').toLocaleDateString('pt-BR',{month:'long'}),K=c=>c>=100000?(c/100000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(c/100).toLocaleString('pt-BR'),SEM=['segunda','terça','quarta','quinta','sexta','sábado','domingo'],dow=d=>(D(d).getDay()+6)%7;
+const dif=(x,y)=>{const p=Math.round((x/y-1)*100);return p?`${Math.abs(p)}% ${p>0?'acima':'abaixo'}`:'igual'};
+function rGraf(){const a=month+'-01',b=mEnd(month),t=today(),cur=month===t.slice(0,7),ref=cur?t:b,pm=addM(month,-1),pe=mEnd(pm),L=[];for(let d=a;d<=b;d=add(d,1))L.push([d,fat(d)]);
+  // Hoje fica fora da média enquanto o caixa está aberto, para um dia pela metade não puxar o número para baixo.
+  const v=L.filter(x=>x[1]),ch=v.filter(([d])=>d!==t||day(S,d).close),bs=ch.length?ch:v,tot=v.reduce((q,x)=>q+x[1],0),avg=bs.length?bs.reduce((q,x)=>q+x[1],0)/bs.length:0,best=v.reduce((q,x)=>x[1]>(q?.[1]||0)?x:q,null),mx=Math.max(1,best?.[1]||0),same=pm+ref.slice(7),cut=cur&&same<pe?same:pe,pt=sum(S,pm+'-01',cut).in;
+  $('gLab').textContent=D(a).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,x=>x.toUpperCase());$('gNext').disabled=month>=t.slice(0,7);
+  $('gTot').textContent=R(tot);$('gVs').textContent=pt?`${dif(tot,pt)==='igual'?'Praticamente igual a':dif(tot,pt)+' de'} ${mNome(pm)}${cur?' até o mesmo dia':''}, que teve ${R(pt)}.`:`Sem faturamento em ${mNome(pm)} para comparar.`;$('gAvg').textContent=R(Math.round(avg));$('gBest').textContent=best?R(best[1]):'–';$('gBestL').textContent=best?'Melhor dia: '+dShort(best[0]):'Melhor dia';
+  if(!L.some(x=>x[0]===gSel&&x[1]))gSel=v.length?v[v.length-1][0]:'';G={avg,t};
+  $('gCols').innerHTML=L.map(([d,x])=>`<button data-g="${d}" aria-pressed="${d===gSel}" ${x?'':'disabled'} aria-label="${dShort(d)}: ${R(x)}"><i style="height:${x/mx*100}%"></i></button>`).join('');
+  $('gDn').innerHTML=L.map((x,i)=>`<span>${i%5===0?i+1:''}</span>`).join('');$('gLine').hidden=!avg;$('gLine').style.bottom=avg/mx*100+'%';$('gAvgK').hidden=!avg;$('gAvgK').lastElementChild.textContent='Média: '+R0(avg);gRead(gSel);
+  const w0=add(ref,-dow(ref)),p0=add(w0,-7),W=SEM.map((n,i)=>[n,add(w0,i),fat(add(w0,i)),add(p0,i),fat(add(p0,i))]),wm=Math.max(1,...W.flatMap(x=>[x[2],x[4]])),n=dow(ref)+1,wa=W.slice(0,n).reduce((q,x)=>q+x[2],0),wb=W.slice(0,n).reduce((q,x)=>q+x[4],0);
+  $('wT').textContent=cur?'Esta semana e a passada':'Última semana do mês e a anterior';const rg=d=>`${add(d,0).slice(8)}/${d.slice(5,7)} a ${add(d,6).slice(8)}/${add(d,6).slice(5,7)}`;$('wA').textContent=rg(w0)+' (número em cima)';$('wB').textContent=rg(p0);
+  $('wS').textContent=wa||wb?`${cur&&n<7?`Até ${SEM[n-1]}`:'Na semana'}, entraram ${R(wa)}${!wb?'':wa===wb?', o mesmo da semana anterior':`, ${dif(wa,wb)==='igual'?'quase igual à':dif(wa,wb)+' da'} semana anterior`}.`:'Nenhuma venda nestas duas semanas.';
+  $('wk').innerHTML=W.map(([nm,d,x,pd,y])=>`<button data-go="${d}" ${d>t?'disabled':''} aria-label="${nm}: ${R(x)} em ${dShort(d)}, ${R(y)} em ${dShort(pd)}" title="${nm}: ${R(x)}, antes ${R(y)}"><div><u><i style="height:${y/wm*86}%"></i></u><u class="n"><i style="height:${x/wm*86}%"></i></u>${x?`<em style="bottom:${Math.max(x,y)/wm*86+1}%">${K(x)}</em>`:''}</div><span>${nm.slice(0,3)}</span></button>`).join('');
+  const Q=SEM.map(x=>({n:x,s:0,k:0}));for(let d=pm+'-01';d<=ref;d=add(d,1)){if(d===t&&!day(S,d).close)continue;const x=fat(d);if(x){Q[dow(d)].s+=x;Q[dow(d)].k++}}const q=Q.filter(x=>x.k).sort((x,y)=>y.s/y.k-x.s/x.k),qm=q[0]?q[0].s/q[0].k:1;
+  $('wd').innerHTML=q.map(x=>row(x.n[0].toUpperCase()+x.n.slice(1),`${x.k} ${x.k>1?'dias':'dia'} com venda`,R0(x.s/x.k),'',x.s/x.k/qm*100)).join('')||none('Aparece depois do primeiro dia fechado.');
+  const ac=(m,e)=>{let s=0;const o=[];for(let d=m+'-01';d<=e;d=add(d,1))o.push(s+=fat(d));return o};G.A=ac(month,ref);G.B=ac(pm,pe);G.pm=pm;$('aA').textContent=mNome(month);$('aB').textContent=mNome(pm);rAcc()}
+function gRead(d){const x=d?fat(d):0,o=d&&add(d,-7),y=d?fat(o):0;$('gRead').innerHTML=d?`<div><b>${dShort(d)}: ${R(x)}</b><p class="mut">${d===G.t&&!day(S,d).close?'Dia ainda aberto':G.avg?(dif(x,G.avg)+' da média').replace('igual da','igual à'):''}${y?` · ${x===y?'igual à':R(Math.abs(x-y))+(x>y?' a mais que':' a menos que')} ${dShort(o)}`:''}</p></div><button class="btn" data-go="${d}">Abrir esse dia</button>`:'<p class="mut">Nenhuma venda lançada neste mês.</p>'}
+function rAcc(i){const e=$('acc'),W=e.clientWidth;if(!W||!G?.A)return;const{A,B,pm}=G,n=Math.max(A.length,B.length,+mEnd(month).slice(8)),H=260,top=24,bot=26,raw=Math.max(1,...A,...B),st=[1,2,2.5,5,10].map(k=>k*10**Math.floor(Math.log10(raw/3))).find(k=>raw/k<=4)||raw,mx=Math.max(raw,1),x=k=>58+(W-74)*k/(n-1),y=v=>H-bot-(H-top-bot)*v/mx,ln=a=>a.map((v,k)=>(k?'L':'M')+x(k).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  let g='';if(raw>1)for(let v=0;v<=raw;v+=st)g+=`<line x1="58" x2="${W-16}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="50" y="${y(v)+5}" text-anchor="end">${K(v)}</text>`;
+  for(let k=0;k<n;k+=5)g+=`<text x="${x(k)}" y="${H-5}" text-anchor="middle">${k+1}</text>`;const j=i==null?A.length-1:Math.max(0,Math.min(n-1,i)),av=A[j],bv=B[Math.min(j,B.length-1)];
+  e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.innerHTML=g+`<path d="${ln(B)}" fill="none" stroke="var(--g2)" stroke-width="2" stroke-dasharray="6 5"/><path d="${ln(A)}" fill="none" stroke="var(--g1)" stroke-width="3" stroke-linejoin="round"/>${i==null?'':`<line x1="${x(j)}" x2="${x(j)}" y1="${top-8}" y2="${H-bot}" stroke="var(--mut)"/>`}<circle cx="${x(Math.min(j,B.length-1))}" cy="${y(bv)}" r="4.5" fill="var(--g2)" stroke="var(--soft)" stroke-width="2"/>${av==null?'':`<circle cx="${x(j)}" cy="${y(av)}" r="5.5" fill="var(--g1)" stroke="var(--soft)" stroke-width="2"/>`}`;
+  const dv=av==null?0:av-bv,tx=av==null?`Em ${mNome(pm)}, até o dia ${j+1}, tinham entrado ${R(bv)}.`:`Até o dia ${j+1} entraram ${R(av)}. ${bv?`Em ${mNome(pm)} eram ${R(bv)} no mesmo dia: ${dv?R(Math.abs(dv))+(dv>0?' a mais agora':' a menos agora'):'o mesmo valor'}.`:`Não há faturamento de ${mNome(pm)} para comparar.`}`;$('aS').textContent=tx;e.setAttribute('aria-label',tx)}
+const accI=e=>{const b=$('acc').getBoundingClientRect(),n=Math.max(G.A.length,G.B.length,+mEnd(month).slice(8));return Math.round((e.clientX-b.left-58)/(b.width-74)*(n-1))};
+$('acc').addEventListener('pointermove',e=>rAcc(accI(e)));$('acc').addEventListener('pointerdown',e=>rAcc(accI(e)));$('acc').addEventListener('pointerleave',()=>rAcc());
+const roA=new ResizeObserver(()=>rAcc());roA.observe($('acc'));
+$('gCols').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||b.disabled)return;gSel=b.dataset.g;for(const x of $('gCols').children)x.setAttribute('aria-pressed',x===b);gRead(gSel)});
+$('gCols').addEventListener('mouseover',e=>{const b=e.target.closest('[data-g]');if(b&&!b.disabled)gRead(b.dataset.g)});$('gCols').addEventListener('mouseleave',()=>gRead(gSel));
+
 $('sLim').innerHTML=Object.entries(CO).filter(([k])=>!NEUTRAL[k]).map(([k,v])=>`<label>${v}<input id="lim-${k}" class="money" inputmode="numeric" placeholder="Sem limite" autocomplete="off"></label>`).join('');
 function rSet(){$('cMail').textContent=$('pMail').value=user?.email||'';$('pf').closest('section').hidden=demo;const c=cfg(S),x=shops[S];setVal($('sName'),x.name);setVal($('sFloat'),fm(x.float));setVal($('sWarn'),c.warn);setVal($('sRisk'),c.risk);setVal($('sOwner'),c.owner);setVal($('sTol'),fm(c.tol));
   for(const k in CO)if(!NEUTRAL[k])setVal($('lim-'+k),c.limits[k]?fm(c.limits[k]):'');
@@ -179,9 +210,9 @@ document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('
   if(t.closest('#cf,#sf')||t.id==='opening')t.dataset.dirty=1;if(t.id.startsWith('nt-')){const n=NT.reduce((q,v)=>q+v*Math.max(0,Math.floor(+$('nt-'+v).value||0)),0)+cents($('nt-m').value);$('counted').value=n?fm(n):''}if(t.closest('#tf'))tMsg();if(t.closest('#cf'))cMsg();if(t.closest('#mf'))dMsg();if(t.id==='find')rFind()});
 $('opening').addEventListener('change',async e=>{const v=cents(e.target.value);delete e.target.dataset.dirty;await saveDay({opening:v});render()});
 $('shopSel').onchange=e=>go({shop:e.target.value});$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){try{location.hash=t}catch{}go({tab:t})}};
-addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['dia','contas','mes','ajustes'].includes(t)&&t!==tab)go({tab:t})});
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['dia','contas','mes','graficos','ajustes'].includes(t)&&t!==tab)go({tab:t})});
 $('dPrev').onclick=()=>go({date:add(date,-1)});$('dNext').onclick=()=>go({date:add(date,1)});$('dNow').onclick=()=>go({date:today()});
-$('mPrev').onclick=()=>go({month:addM(month,-1)});$('mNext').onclick=()=>go({month:addM(month,1)});
+$('gPrev').onclick=()=>go({month:addM(month,-1)});$('gNext').onclick=()=>go({month:addM(month,1)});$('mPrev').onclick=()=>go({month:addM(month,-1)});$('mNext').onclick=()=>go({month:addM(month,1)});
 $('addIn').onclick=()=>openDlg('in');$('addOut').onclick=()=>openDlg('out');$('dkIn').onclick=()=>openDlg('in');$('dkOut').onclick=()=>openDlg('out');$('addTot').onclick=openTot;$('addFx').onclick=()=>openFx();$('alMore').onclick=()=>{allAl=!allAl;render()};
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>{$('fech').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('counted').focus({preventScroll:true})};
@@ -236,7 +267,7 @@ $('demoOff').onclick=()=>{demo=false;shops=real.shops;days=real.days;real.shops=
 const DB=()=>demo?real:{shops,days};
 function need(){if(!db||demo)return;const m=[month,today().slice(0,7),date.slice(0,7)].sort()[0],f=addM(m,-1)+'-01';if(!from||f<from){from=f;for(const k in subs)subs[k]();subs={}}
   for(const id in shops)if(!subs[id])subs[id]=db.collection(`shops/${id}/days`).where('date','>=',from).onSnapshot(q=>{const o={};q.docs.forEach(x=>o[x.id]=x.data());DB().days[id]=o;if(!demo)render()},()=>toast('A conexão com os dados caiu. Recarregue a página.'))}
-const T=location.hash.slice(1);if(['contas','mes','ajustes'].includes(T))tab=T;
+const T=location.hash.slice(1);if(['contas','mes','graficos','ajustes'].includes(T))tab=T;
 function limpar(){for(const k in subs)subs[k]();for(const k in queue)delete queue[k];subs={};from='';shops={};days={};real.shops={};real.days={};db=null;loaded=false;S='';tab='dia';date=today();month=date.slice(0,7);document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('find').value='';reset()}
 function falhou(e){const falta=/PGRST205|42P01/.test(e?.code||'');$('startT').textContent=falta?'Falta criar o banco':'Os dados não abriram';$('startP').textContent=falta?'Rode o arquivo supabase/schema.sql no SQL Editor do Supabase e recarregue a página.':'Confira a internet e recarregue a página.';toast('Não consegui buscar os dados.')}
 const entrou=(d,u)=>{demo=false;limpar();db=d;user=u;sess='dentro';render();const timer=setTimeout(()=>{if(!loaded)falhou()},10000);let primeira=true;

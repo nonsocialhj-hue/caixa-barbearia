@@ -42,6 +42,7 @@ header select{width:auto;max-width:100%;background:#fff;color:#0b0b0c;border-col
 .quem{display:flex;gap:8px;max-width:100%}#sair{background:none;color:#fff;border-color:#ffffff70}
 nav{display:flex;gap:4px;margin-top:10px}
 nav button{background:none;border:0;border-bottom:4px solid transparent;color:#fff;min-height:48px;padding:6px 14px;font-weight:600;font-size:17px}
+@media(max-width:480px){nav{gap:0;justify-content:space-between}nav button{padding:6px 7px;font-size:16px}}
 nav button[aria-current=page]{border-color:#ff3b57}
 #demoBar{background:var(--outb);color:#fff;padding:6px max(4vw,16px)}#demoBar button{color:#fff}
 #demoBar .wrap{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;justify-content:space-between}
@@ -49,7 +50,7 @@ nav button[aria-current=page]{border-color:#ff3b57}
 <div id="demoBar" hidden><div class="wrap"><span>Dados de exemplo. Nada do que você mexer aqui é salvo.</span><button class="link" id="demoOff">Sair do exemplo</button></div></div>
 <header><div class="wrap">
   <div class="top"><h1>Caixa da barbearia</h1><div class="quem"><select id="shopSel" aria-label="Barbearia" hidden></select><button class="btn" id="sair" hidden>Sair</button></div></div>
-  <nav id="tabs" hidden><button data-t="dia">Dia</button><button data-t="contas">Contas</button><button data-t="mes">Mês</button><button data-t="ajustes">Ajustes</button></nav>
+  <nav id="tabs" hidden><button data-t="dia">Dia</button><button data-t="contas">Contas</button><button data-t="mes">Mês</button><button data-t="graficos">Gráficos</button><button data-t="ajustes">Ajustes</button></nav>
 </div></header>
 
 <style>
@@ -199,6 +200,33 @@ table{width:100%;border-collapse:collapse}th,td{text-align:end;padding:9px 8px;b
 </div>
 
 <style>
+#vGr{--g1:var(--ink);--g2:light-dark(#8c8c94,#7d7d86)}#vGr .dark{--g1:#fff;--g2:#7d7d86}
+#gRead{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:center;justify-content:space-between;min-height:62px;margin-top:8px}#gRead>div{flex:1 1 300px}#gRead b{font:700 24px/1.15 var(--cond)}
+.plot{position:relative;margin-top:14px}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(2px,.5vw,6px);height:240px;border-bottom:1.5px solid var(--g2)}
+.cols button{display:flex;align-items:end;background:none;border:0;padding:0;height:100%}.cols i{display:block;width:100%;max-width:26px;margin:auto auto 0;border-radius:4px 4px 0 0;background:var(--g2)}.cols button:hover i{background:#b9b9c0}.cols [aria-pressed=true] i{background:var(--g1)!important}
+.dn{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(2px,.5vw,6px);font-size:13px;color:var(--mut);padding-top:4px}.dn span{display:flex;justify-content:center;white-space:nowrap;width:100%;overflow:visible}
+.avg{position:absolute;inset-inline:0;border-top:2px dashed #dcdce0;pointer-events:none}
+.lg{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin:12px 0 0}.lg span{display:flex;align-items:center;gap:7px}.lg i{width:14px;height:14px;border-radius:3px;background:var(--g1)}.lg i.p{background:var(--g2)}.lg i.l{height:0;width:22px;border-radius:0;background:none;border-top:3px solid var(--g1)}.lg i.l.p{border-top:3px dashed var(--g2)}.lg i.l.m{border-top:2px dashed #dcdce0}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(6px,1.4vw,14px);height:230px;margin-top:14px}.wk button{display:grid;grid-template-rows:minmax(0,1fr) 24px;background:none;border:0;padding:0}.wk button:hover{background:var(--soft)}
+.wk div{position:relative;display:flex;align-items:end;justify-content:center;gap:2px;border-bottom:1.5px solid var(--g2)}.wk u{flex:0 1 20px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;text-decoration:none}.wk i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--g2)}.wk u.n i{background:var(--g1)}.wk em{position:absolute;inset-inline:-6px;text-align:center;font:600 15px/1.3 var(--cond);white-space:nowrap}.wk span{font-size:14px;align-self:center}
+#vGr .bar i{background:var(--g2)}#vGr li:first-child .bar i{background:var(--g1)}
+#acc{display:block;width:100%;height:260px;margin-top:8px;touch-action:pan-y}#acc text{fill:var(--mut);font:14px Barlow,sans-serif}#acc text.v{fill:var(--ink);font-weight:600}
+</style>
+<div id="vGr" hidden>
+<section class="band dark"><div class="wrap">
+  <div class="mh"><button class="btn" id="gPrev" aria-label="Mês anterior">‹</button><h2 id="gLab"></h2><button class="btn" id="gNext" aria-label="Próximo mês">›</button></div>
+  <div class="figs" style="margin-top:16px"><div class="lead"><span>Faturamento do mês</span><b id="gTot"></b><p class="mut" id="gVs" style="margin-top:4px"></p></div><div><span>Média por dia com venda</span><b id="gAvg"></b></div><div><span id="gBestL">Melhor dia</span><b id="gBest"></b></div></div>
+  <h3 style="margin-top:30px">Faturamento de cada dia</h3><div id="gRead" aria-live="polite"></div>
+  <div class="lg"><span id="gAvgK"><i class="l m"></i><b></b></span></div><div class="plot"><div class="cols" id="gCols"></div><div class="avg" id="gLine"></div></div><div class="dn" id="gDn"></div>
+</div></section>
+<section class="band"><div class="wrap two">
+  <div><h2 id="wT"></h2><p style="margin-top:8px" id="wS"></p><div class="lg"><span><i></i><b id="wA"></b></span><span><i class="p"></i><b id="wB"></b></span></div><div class="wk" id="wk"></div></div>
+  <div><h2>Dias que mais faturam</h2><p class="mut" style="margin:8px 0 6px">Média de cada dia da semana desde o começo do mês anterior.</p><ul class="rows" id="wd"></ul></div>
+</div></section>
+<section class="band" style="background:var(--soft)"><div class="wrap"><h2>Acumulado do mês</h2><p style="margin-top:8px;min-height:3em" id="aS" aria-live="polite"></p><div class="lg"><span><i class="l"></i><b id="aA"></b></span><span><i class="l p"></i><b id="aB"></b></span></div><svg id="acc" role="img"></svg></div></section>
+</div>
+
+<style>
 #sf{display:grid;gap:36px}.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;margin-top:14px}.gr label{align-content:end}
 </style>
 <div id="vAj" hidden>
@@ -253,8 +281,8 @@ dialog{scroll-padding-bottom:180px}@media(max-width:480px){.chips{gap:6px}.chips
 <div id="toast" role="status" hidden><span></span><button class="link" hidden>Desfazer</button></div>
 
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="config.js"></script>
-<script src="conta.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=0d9ab51d"></script>
+<script src="conta.js?v=7d60fe47"></script>
+<script src="app.js?v=383eef99"></script>
 </body>
 </html>

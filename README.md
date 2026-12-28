@@ -8,7 +8,7 @@ Fechamento de caixa diário, com um login para cada barbearia. O site roda no Gi
 2. **Chaves:** copie a *Project URL* e a chave *publishable* (ou *anon*) para o `config.js`. Nunca use a chave *secret* nem a *service_role*.
 3. **GitHub Pages:** em *Settings › Pages*, escolha *Deploy from a branch*, `main`, pasta `/ (root)`.
 4. **Endereço do login:** no Supabase, em *Authentication › URL Configuration*, coloque o endereço do site em *Site URL* e em *Redirect URLs*.
-5. **E-mails:** o envio padrão do Supabase serve só para teste. Para começar sem ele, desligue *Confirm email* em *Authentication › Sign In / Providers › Email*. Para o "Esqueci a senha" chegar a todos, configure um SMTP próprio.
+5. **E-mails:** o envio padrão do Supabase serve só para teste. Para começar sem ele, desligue *Confirm email* em *Authentication › Sign In / Providers*, na seção *User Signups*. Para o "Esqueci a senha" chegar a todos, configure um SMTP próprio.
 
 ## Quem pode criar conta
 
@@ -17,7 +17,7 @@ Qualquer pessoa com o endereço do site consegue criar uma conta, sempre vazia e
 ## Arquivos
 
 - `index.html`: telas e visual
-- `app.js`: lançamentos, fechamento, alertas, contas e mês
+- `app.js`: lançamentos, fechamento, alertas, contas, mês e gráficos
 - `conta.js`: login e gravação no Supabase
 - `config.js`: endereço e chave pública do projeto
 - `supabase/schema.sql`: tabelas e regras que isolam cada login
