@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Caixa da barbearia</title>
+<meta name="description" content="Fechamento de caixa para barbearias: o que entrou, para onde saiu e alertas de gasto alto.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data:;connect-src https://*.supabase.co wss://*.supabase.co;manifest-src 'self';base-uri 'none';form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="theme-color" content="#0a0a0b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Preto e destaque e o que entrou; vermelho e o que saiu e o risco. .dark = faixa preta nos dois temas. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161618);--ink:light-dark(#0b0b0c,#f5f5f6);--mut:light-dark(#5a5a60,#b4b4bb);--line:light-dark(#dcdcde,#3a3a40);--soft:light-dark(#f2f2f3,#212124);
+--field:#0a0a0b;--pri:light-dark(#0b0b0c,#f5f5f6);--prt:light-dark(#fff,#0b0b0c);--in:var(--ink);--out:light-dark(#c4122f,#ff5f73);--inb:var(--ink);--outb:#cf1f3b;--riskb:light-dark(#fde4e8,#45121c);--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+.dark{color-scheme:dark;--bg:#0b0b0c;--soft:#212124;background:var(--field);color:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font:700 32px/1.05 var(--cond)}h3{font:600 21px/1.2 var(--cond)}
+.band{padding:clamp(24px,3.5vw,44px) max(4vw,16px)}.wrap{max-width:1180px;margin:auto}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.btn{min-height:46px;padding:8px 18px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--prt)}.btn.red{background:var(--outb);border-color:var(--outb);color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.link{background:none;border:0;padding:10px 0;min-height:44px;font-weight:600;color:var(--in);text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid #ff5a72;outline-offset:2px}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}label small,.mut{color:var(--mut);font-weight:400;font-size:14px}
+input,select{width:100%;min-height:46px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+.num{font:700 26px/1.1 var(--cond);font-variant-numeric:tabular-nums;white-space:nowrap}.in{color:var(--in)}.out{color:var(--out)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:36px 48px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 10px;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;text-align:start;font-size:15px}.stack td::before{content:attr(data-l);display:block;color:var(--mut);font-size:13px}.stack td:first-child::before{content:none}.stack td:nth-child(1){order:0}.stack td:nth-child(5){order:1}.stack td:nth-child(6){order:2}.stack td:nth-child(n+2):nth-child(-n+4){order:3}.stack [colspan]{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--field);color:#fff;padding:14px max(4vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+h1{font:700 26px/1.1 var(--cond)}
+header select{width:auto;max-width:100%;background:#fff;color:#0b0b0c;border-color:#fff;font-weight:600}
+.quem{display:flex;gap:8px;max-width:100%}#sair{background:none;color:#fff;border-color:#ffffff70}
+nav{display:flex;gap:4px;margin-top:10px}
+nav button{background:none;border:0;border-bottom:4px solid transparent;color:#fff;min-height:48px;padding:6px 14px;font-weight:600;font-size:17px}
+nav button[aria-current=page]{border-color:#ff3b57}
+#demoBar{background:var(--outb);color:#fff;padding:6px max(4vw,16px)}#demoBar button{color:#fff}
+#demoBar .wrap{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;justify-content:space-between}
+</style>
+<div id="demoBar" hidden><div class="wrap"><span>Dados de exemplo. Nada do que você mexer aqui é salvo.</span><button class="link" id="demoOff">Sair do exemplo</button></div></div>
+<header><div class="wrap">
+  <div class="top"><h1>Caixa da barbearia</h1><div class="quem"><select id="shopSel" aria-label="Barbearia" hidden></select><button class="btn" id="sair" hidden>Sair</button></div></div>
+  <nav id="tabs" hidden><button data-t="dia">Dia</button><button data-t="contas">Contas</button><button data-t="mes">Mês</button><button data-t="ajustes">Ajustes</button></nav>
+</div></header>
+
+<style>
+#start{background:var(--field);color:#fff;min-height:100vh}
+#start .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(22px,6vw,80px);align-items:center;max-width:860px}
+#start h2{font-size:clamp(34px,6vw,52px);line-height:1.05}#start p{margin:12px 0 20px;max-width:46ch}
+#start form{display:grid;gap:14px;max-width:380px}#start input{background:#fff;color:#0b0b0c;border-color:#fff}#start .link{color:#fff;justify-self:start}#start .ver{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px}#start .ver input{width:22px;min-height:22px;accent-color:#cf1f3b}.lk{display:flex;flex-wrap:wrap;gap:0 22px}#aMsg{padding:11px 15px;border:1.5px solid #fff;border-radius:8px}#aMsg.risk{background:#45121c;border-color:#ff5f73}@media(max-width:560px){#start .pole{width:50px}#start .pole .ring{width:50px}#start .pole .tube{width:38px}#start .pole .cap{width:32px;height:19px}#start .wrap{align-items:start}}
+.pole{width:74px;display:grid;justify-items:center;flex:none}
+.pole i{display:block}.pole .cap{width:44px;height:26px;border-radius:22px 22px 0 0;background:linear-gradient(90deg,#fff,#c9c9ce 55%,#77777f)}
+.pole .ring{width:74px;height:15px;border-radius:5px;background:linear-gradient(90deg,#fff,#cfcfd4 55%,#77777f)}
+.pole .tube{position:relative;width:56px;height:clamp(210px,30vw,270px);background:#2b2b2f;overflow:hidden}
+.pole .fill{position:absolute;inset:auto 0 0;height:0;overflow:hidden;transition:height .6s}
+.pole .fill::before{content:"";position:absolute;inset:0 0 -67px;background:repeating-linear-gradient(-38deg,#fff 0 13px,#d91f3d 13px 26px,#fff 26px 39px,#111113 39px 52px);animation:turn 5s linear infinite}.pole.off .fill::before{animation:none}@keyframes turn{to{transform:translateY(-65.99px)}}
+.pole .glass{position:absolute;inset:0;background:linear-gradient(90deg,#ffffff70,#fff0 30%,#0000 60%,#00000045)}
+.pole .mark{position:absolute;inset-inline:0;border-top:3px dashed #fff;mix-blend-mode:difference}
+</style>
+<section id="start" class="band dark"><div class="wrap">
+  <div class="pole" aria-hidden="true"><i class="cap"></i><i class="ring"></i><div class="tube"><div class="fill" style="height:100%"></div><div class="glass"></div></div><i class="ring"></i><i class="cap" style="transform:scaleY(-1)"></i></div>
+  <div><h2 id="startT">Abrindo o caixa…</h2>
+  <p id="startP">Buscando os lançamentos salvos.</p>
+  <form id="af" hidden>
+    <label id="aNomeL">Nome da barbearia<input id="aNome" maxlength="50" autocomplete="organization"></label>
+    <label id="aMailL">E-mail<input id="aMail" type="email" autocomplete="username" autocapitalize="none"></label>
+    <label id="aSenhaL"><span id="aSenhaT">Senha</span><input id="aSenha" type="password" autocomplete="current-password"></label>
+    <label class="ver"><input id="aVer" type="checkbox">Mostrar a senha</label>
+    <div id="aMsg" role="alert" hidden></div>
+    <button class="btn red" id="aGo"></button>
+    <div class="lk"><button type="button" class="link" id="aTroca"></button><button type="button" class="link" id="aEsq">Esqueci a senha</button></div></form>
+  <form id="startF" hidden><label>Nome da barbearia<input id="newShop" maxlength="50" required autocomplete="off"></label>
+  <label>Troco que costuma ficar na gaveta<input id="newFloat" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+  <button class="btn red">Criar e abrir o caixa</button></form>
+  <button class="link" id="demoOn" hidden style="color:#fff">Ver primeiro com dados de exemplo</button></div>
+</div></section>
+
+<main hidden>
+<style>
+#hero .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,5vw,64px);align-items:center}
+.gauge{display:grid;justify-items:center;gap:8px}.gauge b{font:700 34px/1 var(--cond)}
+.day{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.day .btn{background:none;color:#fff;border-color:#ffffff70;padding:6px 14px}.day strong{font:600 23px/1.1 var(--cond)}
+.day input{width:auto;background:#fff;color:#0b0b0c;border-color:#fff}
+.pill{padding:3px 12px;border-radius:99px;font-weight:600;font-size:15px;background:#fff;color:#0b0b0c}.pill.shut{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+.figs{display:flex;flex-wrap:wrap;gap:8px clamp(22px,4vw,54px)}.figs span{display:block;font-size:16px;color:var(--mut)}.figs b{font:700 clamp(28px,4vw,40px)/1.05 var(--cond);white-space:nowrap;font-variant-numeric:tabular-nums}.figs .lead{flex:1 0 100%}.figs .lead b{font-size:clamp(48px,10vw,96px);line-height:.98;letter-spacing:-.01em}
+#say{margin:16px 0 18px;max-width:56ch}#say b{font:700 24px/1.2 var(--cond);display:block}
+.acts{display:flex;flex-wrap:wrap;gap:10px}.acts .btn{min-height:54px;font-size:18px;border-color:#fff;flex:1 1 150px;max-width:240px}.acts .btn.w{background:#fff;color:#0b0b0c}.acts .btn.g{background:none;color:#fff}
+#dock{position:sticky;bottom:0;z-index:5;display:none;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #3a3a40}#dock .btn{flex:1;min-height:52px;padding:6px 4px;font-size:17px;border-color:#fff}#dock .w{background:#fff;color:#0b0b0c}#dock .g{background:none;color:#fff}
+@media(max-width:700px){#dock:not([hidden]){display:flex}.acts{display:none}#toast{bottom:92px!important}}
+@media(max-width:560px){#hero .wrap{align-items:start}#hero .pole{width:50px}#hero .pole .ring{width:50px}#hero .pole .tube{width:38px;height:250px}#hero .pole .cap{width:32px;height:19px}.gauge b{font-size:27px}.gauge{padding-top:6px}}
+</style>
+<div id="vDia">
+<section id="hero" class="band dark"><div class="wrap">
+  <div class="gauge"><div class="pole" id="pole" role="img"><i class="cap"></i><i class="ring"></i><div class="tube"><div class="fill"></div><i class="mark" id="mW"></i><i class="mark" id="mR"></i><div class="glass"></div></div><i class="ring"></i><i class="cap" style="transform:scaleY(-1)"></i></div><b id="pct"></b></div>
+  <div><div class="day"><button class="btn" id="dPrev" aria-label="Dia anterior">‹</button><strong id="dLab"></strong><button class="btn" id="dNext" aria-label="Próximo dia">›</button><button class="btn" id="dNow">Ir para hoje</button><span class="pill" id="dSt"></span></div>
+  <div class="figs"><div class="lead"><span id="fNetL">Sobrou no dia</span><b id="fNet"></b></div><div><span>Entrou</span><b id="fIn"></b></div><div><span>Saiu</span><b id="fOut" class="out"></b></div></div>
+  <p id="say"></p>
+  <div class="acts"><button class="btn w" id="addIn">+ Entrada</button><button class="btn red" id="addOut">− Saída</button><button class="btn g" data-close>Fechar caixa</button></div></div>
+</div></section>
+
+<style>
+.al{display:grid;gap:8px;list-style:none;margin:16px 0 0;padding:0}
+.al li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 16px;border-radius:8px;background:var(--soft)}
+.al li>div{grid-column:2}.al li.ok>div{grid-column:1/-1}.al .risk{background:var(--riskb)}.al p{color:var(--mut)}.al .risk p{color:var(--ink)}
+.al .k{justify-self:start;padding:3px 10px;border-radius:5px;background:var(--pri);color:var(--prt);font-size:14px}.al .risk .k{background:var(--outb);color:#fff}
+@media(max-width:560px){.al li{grid-template-columns:minmax(0,1fr)}.al li>*{grid-column:1!important}.al .link{justify-self:start}}
+</style>
+<section class="band" style="padding-bottom:0"><div class="wrap"><h2>Alertas</h2><ul class="al" id="alerts"></ul><button class="link" id="alMore" hidden></button></div></section>
+
+<style>
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px solid currentColor;padding-bottom:8px}
+.rows{list-style:none;margin:0;padding:0}.rows li{border-bottom:1px solid var(--line)}
+.row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;text-align:start;background:none;border:0;padding:11px 0;align-items:center}
+.row b{overflow-wrap:anywhere}.row small{color:var(--mut);font-size:14px;display:block}
+.bar{grid-column:1/-1;height:7px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--outb)}.bar.b i{background:var(--inb)}
+.none{padding:16px 0;color:var(--mut)}
+</style>
+<section class="band"><div class="wrap two">
+  <div><div class="hd in"><h2>O que entrou</h2><button class="link" id="addTot" style="padding:0;white-space:nowrap">Lançar totais</button></div><ul class="rows" id="lIn"></ul></div>
+  <div><div class="hd out"><h2>Para onde saiu</h2></div><ul class="rows" id="lOut"></ul></div>
+</div></section>
+
+<style>
+#fech{background:var(--soft)}
+.eq{display:grid;gap:0;margin:14px 0 0}.eq>*{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-weight:400;font-size:16px}
+.eq input{width:130px;text-align:end;font-weight:600}.eq .tot{border:0;font-weight:700}.eq .tot .num{font-size:38px}
+#cf{display:grid;gap:14px;margin-top:14px}#cf .p{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+#counted{font:700 26px var(--cond);min-height:56px}
+.msg{padding:11px 15px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line)}.msg.warn{border-color:var(--ink)}.msg.risk{background:var(--riskb);border-color:var(--outb)}
+summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}.nt{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,128px),1fr));gap:10px}.nt label{grid-template-columns:62px minmax(0,1fr);align-items:center}
+.done{display:grid;gap:12px;margin-top:14px}.done dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}.done dd{margin:0;text-align:end;font-weight:600;overflow-wrap:anywhere}
+</style>
+<section class="band" id="fech"><div class="wrap two">
+  <div><h2>Dinheiro na gaveta</h2><div class="eq">
+    <label>Começou o dia com<input id="opening" class="money" inputmode="numeric" autocomplete="off"></label>
+    <div>+ Entrou em dinheiro<b class="num in" id="eIn"></b></div><div>− Saiu em dinheiro<b class="num out" id="eOut"></b></div>
+    <div class="tot">Deve ter na gaveta<b class="num" id="eExp"></b></div></div>
+    <p class="mut">Pix, cartão e boleto não passam pela gaveta, por isso ficam fora desta conta.</p></div>
+  <div><h2 id="cfT">Fechar o caixa</h2>
+    <form id="cf"><label>Quanto você contou na gaveta?<input id="counted" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off" required></label>
+      <details id="ntBox"><summary>Contar por notas e moedas</summary><div class="nt" id="nts"></div></details>
+      <div id="cMsg" class="msg" aria-live="polite"></div>
+      <div class="p"><label>Fica de troco para amanhã<input id="leave" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+      <label>O resto vai para<select id="sentTo"><option>Banco</option><option>Cofre</option><option>Dono</option></select></label>
+      <label>Quem fechou<input id="by" maxlength="40" autocomplete="off"></label>
+      <label>Observação<input id="cNote" maxlength="200" autocomplete="off"></label></div>
+      <button class="btn pri" id="cGo">Fechar o caixa do dia</button></form>
+    <div id="doneBox" class="done" hidden></div></div>
+</div></section>
+<div id="dock" class="dark"><button class="btn w" id="dkIn">+ Entrada</button><button class="btn red" id="dkOut">− Saída</button><button class="btn g" data-close>Fechar</button></div>
+</div>
+
+<style>
+.bill{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 0}
+.due{display:grid;justify-items:center;padding:6px 0;border-radius:8px;background:var(--pri);color:var(--prt);font-size:13px;line-height:1.2}.due b{font:700 28px/1 var(--cond)}.late .due{background:var(--outb);color:#fff}.paid .due{background:var(--soft);color:var(--mut)}
+.bill .t{background:none;border:0;padding:6px 0;text-align:start;min-height:44px}.bill .t b{display:block;font-size:17px;overflow-wrap:anywhere}.late .t small{color:var(--out)}.bill .t small{font-size:14px;color:var(--mut)}.late .bill .t small{color:var(--out);font-weight:600}
+.bill .foot{grid-column:2/-1}.bill .foot .btn{flex:0 1 auto}
+</style>
+<div id="vCo" hidden>
+<section class="band dark"><div class="wrap"><h2>Contas fixas do mês</h2><div class="figs" style="margin-top:16px"><div class="lead"><span>Falta pagar até o fim do mês</span><b id="cLeft"></b></div><div><span>Já pago</span><b id="cPaid"></b></div><div><span>Contas em atraso</span><b id="cLate"></b></div></div></div></section>
+<section class="band"><div class="wrap"><ul class="rows" id="bills"></ul><button class="btn pri" id="addFx" style="margin-top:20px">+ Conta fixa</button><p class="mut" style="margin-top:12px;max-width:64ch">O app avisa 3 dias antes do vencimento. <b>Pagar</b> abre a saída já preenchida no caixa de hoje. <b>Já paguei</b> só marca a conta, sem lançar saída.</p></div></section>
+</div>
+
+<style>
+table.stack .link{white-space:nowrap}.chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(1px,.4vw,5px);height:290px;margin-top:10px}
+.chart button{display:grid;grid-template-rows:minmax(0,var(--u)) minmax(0,var(--d)) 22px;background:none;border:0;padding:0}
+.chart button:hover{background:var(--soft)}.chart i{display:block;border-radius:3px 3px 0 0;background:#fff;align-self:end}.chart i+i{align-self:start;border-radius:0 0 3px 3px;background:var(--outb)}
+.chart span{font-size:13px;color:var(--mut);justify-self:center;white-space:nowrap;width:0;display:flex;justify-content:center}
+.big{display:flex;flex-wrap:wrap;gap:14px clamp(24px,5vw,64px);margin:18px 0}.big b{font:700 clamp(32px,5vw,48px)/1.05 var(--cond);display:block;white-space:nowrap}
+table{width:100%;border-collapse:collapse}th,td{text-align:end;padding:9px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:start;padding-left:0}th{font-size:14px;color:var(--mut);font-weight:600}
+.mh{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#fc{margin-top:22px;padding:16px 18px;border:1.5px solid #fff;border-radius:10px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between}#fc.bad{background:var(--outb);border-color:var(--outb);--mut:#fff}#fc>div{flex:1 1 300px}#fc .num{font-size:40px}
+</style>
+<div id="vMes" hidden>
+<section class="band dark"><div class="wrap">
+  <div class="mh"><button class="btn" id="mPrev" aria-label="Mês anterior">‹</button><h2 id="mLab"></h2><button class="btn" id="mNext" aria-label="Próximo mês">›</button><button class="btn" id="csv" hidden style="margin-left:auto">Baixar planilha</button></div>
+  <div class="big" id="mBig"></div>
+  <h3>Dia a dia: branco é o que entrou, vermelho é o que saiu</h3><p class="mut" id="mTip" aria-live="polite"></p><div class="chart" id="chart"></div><div id="fc"></div>
+</div></section>
+<section class="band" id="cmp" style="background:var(--soft)"><div class="wrap"><h2>Comparação entre as barbearias</h2><ul class="rows" id="cmpL"></ul></div></section>
+<section class="band"><div class="wrap two">
+  <div><div class="hd out"><h2>Para onde foi o dinheiro</h2></div><ul class="rows" id="mCat"></ul></div>
+  <div><div class="hd out"><h2>Quem mais recebeu</h2></div><ul class="rows" id="mDest"></ul></div>
+  <div><div class="hd in"><h2>De onde veio</h2></div><ul class="rows" id="mInc"></ul></div>
+  <div><div class="hd in"><h2>Como os clientes pagaram</h2></div><ul class="rows" id="mPay"></ul></div>
+</div></section>
+<section class="band" style="background:var(--soft)"><div class="wrap"><h2 style="margin-bottom:12px">Fechamentos do mês</h2><table class="stack"><thead><tr><th>Dia</th><th>Entrou</th><th>Saiu</th><th>Sobrou</th><th>Gaveta</th><th>Levado para</th></tr></thead><tbody id="mTab"></tbody></table></div></section>
+<section class="band"><div class="wrap"><h2>Procurar lançamento</h2><label style="margin-top:12px;max-width:460px">Nome, tipo ou observação<input id="find" type="search" autocomplete="off"></label><ul class="rows" id="mFind"></ul></div></section>
+</div>
+
+<style>
+#sf{display:grid;gap:36px}.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;margin-top:14px}.gr label{align-content:end}
+</style>
+<div id="vAj" hidden>
+<section class="band"><div class="wrap"><form id="sf">
+  <div><h2>Esta barbearia</h2><div class="gr"><label>Nome<input id="sName" maxlength="50" required autocomplete="off"></label><label>Troco padrão na gaveta<input id="sFloat" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
+  <div><h2>Quando avisar</h2><p class="mut">Os valores iniciais são um ponto de partida. Ajuste conforme a sua margem.</p><div class="gr">
+    <label>Atenção quando sair mais de (%)<small>do que entrou em 30 dias</small><input id="sWarn" type="number" min="10" max="200" required></label>
+    <label>Risco quando sair mais de (%)<small>do que entrou em 30 dias</small><input id="sRisk" type="number" min="10" max="300" required></label>
+    <label>Retirada do dono até (%)<small>do que entrou em 30 dias</small><input id="sOwner" type="number" min="1" max="100" required></label>
+    <label>Diferença aceita na gaveta<small>acima disso, pede explicação</small><input id="sTol" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
+  <div><h2>Limite de gasto por mês</h2><p class="mut">Opcional. O app avisa ao chegar em 80% e ao passar do limite.</p><div class="gr" id="sLim"></div></div>
+  <div><button class="btn pri">Salvar ajustes</button></div>
+</form></div></section>
+<section class="band"><div class="wrap"><h2>Sua conta</h2><p class="mut" style="margin:8px 0 14px">Você entrou como <b id="cMail"></b>. Só este login vê os dados das barbearias desta conta.</p>
+  <form id="pf" style="display:grid;gap:14px;max-width:380px"><input type="email" id="pMail" autocomplete="username" hidden><label>Senha nova<input id="pNova" type="password" autocomplete="new-password" minlength="8"></label><button class="btn" style="justify-self:start">Trocar a senha</button></form></div></section>
+<section class="band" style="background:var(--soft)"><div class="wrap two">
+  <form id="addShop"><h2>Outra unidade</h2><p class="mut" style="margin-top:8px">Fica dentro deste mesmo login. Para uma barbearia de outro dono, saia e crie outra conta.</p><label style="margin:14px 0">Nome<input id="nName" maxlength="50" required autocomplete="off"></label><button class="btn">Adicionar</button></form>
+  <div><h2>Arquivar</h2><p style="margin:14px 0" class="mut">A barbearia some da lista e os lançamentos continuam guardados.</p><button class="btn" id="arch">Arquivar esta barbearia</button><div id="archL"></div></div>
+</div></section>
+</div>
+</main>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0a0f2bb0}
+#mf,.df{display:grid;gap:16px;padding:20px}.h{display:flex;justify-content:space-between;align-items:center}
+#mVal{font:700 42px var(--cond);min-height:66px;text-align:end}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:600;font-size:15px;padding:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:block;position:relative;font-weight:500}.chips input{position:absolute;opacity:0;inset:0;min-height:0}
+.chips span{display:flex;align-items:center;min-height:44px;padding:6px 13px;border:1.5px solid var(--line);border-radius:8px}.chips :checked+span{background:var(--pri);border-color:var(--pri);color:var(--prt)}.o .chips :checked+span{background:var(--outb);border-color:var(--outb);color:#fff}.chips :focus-visible+span{outline:3px solid #ff5a72;outline-offset:2px}
+dialog{scroll-padding-bottom:180px}@media(max-width:480px){.chips{gap:6px}.chips span{padding:6px 10px;font-size:15px}#mf{gap:12px;padding:16px 20px 20px}.mh h2{font-size:24px}}.foot{display:flex;flex-wrap:wrap;gap:10px}#mBase{position:sticky;bottom:0;display:grid;gap:10px;background:var(--bg);padding:12px 20px 16px;margin:0 -20px -20px;border-top:1px solid var(--line)}#mBase .btn{flex:1 1 120px;padding-inline:8px}.foot .btn{flex:1 1 150px}
+#toast{position:fixed;inset:auto 16px 18px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:10px;display:flex;gap:16px;align-items:center;min-height:48px;z-index:9}#toast button{color:inherit}
+</style>
+<dialog id="dlg" aria-labelledby="mT"><form id="mf" novalidate>
+  <div class="h"><h2 id="mT"></h2><button type="button" class="btn" id="mX">Fechar</button></div>
+  <label>Valor (R$)<input id="mVal" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+  <fieldset><legend id="mCatL"></legend><div class="chips" id="mCats"></div></fieldset>
+  <fieldset id="mPayF"><legend id="mPayL"></legend><div class="chips" id="mPays"></div></fieldset>
+  <label id="mDestL"><span id="mDestT"></span><input id="mDst" maxlength="60" list="dests" autocomplete="off"></label><datalist id="dests"></datalist>
+  <label>Observação (opcional)<input id="mNote" maxlength="140" autocomplete="off"></label>
+  <div id="mBase"><div id="mMsg" class="msg" aria-live="polite" hidden></div>
+  <div class="foot"><button class="btn pri" id="mSave">Salvar</button><button type="button" class="btn" id="mMore">Salvar e lançar outra</button><button type="button" class="btn" id="mDel">Excluir</button></div></div>
+</form></dialog>
+<dialog id="dTot" aria-labelledby="tT"><form id="tf" class="df" novalidate><div class="h"><h2 id="tT">Totais do dia</h2><button type="button" class="btn" data-x>Fechar</button></div>
+  <p class="mut">Olhe o total de cada forma de pagamento na maquininha e na gaveta. Preencha só o que teve.</p>
+  <div class="gr" style="margin:0"><label>Dinheiro<input id="t-dinheiro" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Pix<input id="t-pix" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Débito<input id="t-debito" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Crédito<input id="t-credito" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label></div>
+  <label>De onde veio<select id="t-cat"></select></label><div id="tMsg" class="msg" aria-live="polite"></div><button class="btn pri">Lançar entradas</button></form></dialog>
+<dialog id="dFx" aria-labelledby="xT"><form id="xf" class="df" novalidate><div class="h"><h2 id="xT">Conta fixa</h2><button type="button" class="btn" data-x>Fechar</button></div>
+  <label>Nome da conta<input id="x-name" maxlength="50" placeholder="Aluguel do ponto" autocomplete="off"></label>
+  <div class="gr" style="margin:0"><label>Valor por mês<input id="x-v" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Dia do vencimento<input id="x-day" type="number" inputmode="numeric" min="1" max="31"></label></div>
+  <label>Tipo de gasto<select id="x-c"></select></label><label>Para quem é pago<input id="x-to" maxlength="60" autocomplete="off"></label>
+  <div id="xMsg" class="msg risk" aria-live="polite" hidden></div><div class="foot"><button class="btn pri">Salvar conta</button><button type="button" class="btn" id="xDel">Excluir</button></div></form></dialog>
+<div id="toast" role="status" hidden><span></span><button class="link" hidden>Desfazer</button></div>
+
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="config.js"></script>
+<script src="conta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
