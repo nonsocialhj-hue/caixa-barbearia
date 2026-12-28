@@ -122,13 +122,20 @@ function cMsg(){const e=$('counted'),m=$('cMsg'),n=cents(e.value),ex=expected(S,
   const lv=cents($('leave').value),sent=n-lv;m.className='msg'+(!e.value?'':big?' risk':diff?' warn':'');
   m.textContent=!e.value?`Conte as notas e moedas. O esperado é ${R(ex)}.`:lv>n?'O troco para amanhã é maior do que o valor contado.':(diff?`${diff<0?'Faltam':'Sobram'} ${R(Math.abs(diff))}. `+(big?'Escreva o motivo na observação. ':''):'Bateu certinho. ')+(sent?`${R(sent)} vão para: ${$('sentTo').value}.`:'Todo o valor fica na gaveta.')}
 
+const barra=(v,m,l)=>v?`<i style="height:${Math.max(3,v*m)}px"></i><em style="${l}:${Math.max(3,v*m)}px">${Math.round(v/100).toLocaleString('pt-BR')}</em>`:'';
+const calB=(d,at,x)=>{const t=today(),w=D(d).getDay();return`<button ${at} ${d>t?'disabled':''} class="${d===t?'now':''}">${x}<span class="${w?'':'sun'}"><b>${+d.slice(8)}</b>${['dom','seg','ter','qua','qui','sex','sáb'][w]}</span></button>`};
+// Na tela estreita o gráfico rola: abre já no dia de hoje, e só volta para lá ao trocar de mês ou de barbearia.
+function rola(e,k){if(e.dataset.k===k)return;const s=e.closest('.calS'),b=e.querySelector('.now,[aria-pressed=true]')||e.lastElementChild;if(!s.clientWidth||!b)return;e.dataset.k=k;s.scrollLeft=b.offsetLeft+b.offsetWidth*2.5-s.clientWidth}
+function mTip(d){const x=d&&sum(S,d,d);$('mTip').innerHTML=x?`<b>${dShort(d)}:</b> entrou ${R(x.in)}, saiu ${R(x.out)}, ${x.out>x.in?'faltou':'sobrou'} ${R(Math.abs(x.in-x.out))}`:'<span class="mut">Valores em reais. Toque em um dia para abrir o caixa.<span class="drag"> Arraste para o lado para ver o mês todo.</span></span>'}
 function rMonth(){const a=month+'-01',b=mEnd(month),t=today(),s=sum(S,a,b),cur=month===t.slice(0,7),pm=addM(month,-1),pe=mEnd(pm),cut=cur&&pm+t.slice(7)<pe?pm+t.slice(7):pe,p=sum(S,pm+'-01',cut);
   $('mLab').textContent=D(a).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,x=>x.toUpperCase());$('mNext').disabled=month>=t.slice(0,7);$('csv').hidden=!dl||!s.list.length;
   const vs=(x,y)=>y?`${x>=y?'+':'−'}${Math.abs(Math.round((x/y-1)*100))}% ${cur?'sobre o mesmo período do mês passado':'sobre o mês anterior'}`:'Sem mês anterior para comparar';
   $('mBig').innerHTML=[['Entrou',s.in,'in',vs(s.in,p.in)],['Saiu',s.out,'out',vs(s.out,p.out)],['Sobrou',s.in-s.out,'',s.in?`${Math.round((1-s.out/s.in)*100)}% do que entrou`:'']].map(([l,v,c,x])=>`<div>${l}<b class="${c}">${R(v)}</b><span class="mut">${x}</span></div>`).join('');
-  const ds=[];for(let d=a;d<=b;d=add(d,1))ds.push([d,sum(S,d,d)]);const mi=Math.max(1,...ds.map(([,x])=>x.in)),mo=Math.max(1,...ds.map(([,x])=>x.out)),mx=Math.max(mi,mo);$('chart').style.setProperty('--u',mi/mx+'fr');$('chart').style.setProperty('--d',mo/mx+'fr');
-  $('chart').innerHTML=ds.map(([d,x],i)=>`<button data-go="${d}" ${d>t?'disabled':''} aria-label="${dShort(d)}: entrou ${R(x.in)}, saiu ${R(x.out)}"><i style="height:${x.in/mi*100}%"></i><i style="height:${x.out/mo*100}%"></i><span>${i%5===0?i+1:''}</span></button>`).join('');
-  $('mTip').textContent=`A barra mais alta vale ${R(mx===1?0:mx)}. Toque em um dia para abrir.`;
+  const ds=[];for(let d=a;d<=b;d=add(d,1))ds.push([d,sum(S,d,d)]);const mi=Math.max(...ds.map(([,x])=>x.in)),mo=Math.max(...ds.map(([,x])=>x.out)),mx=Math.max(1,mi,mo),U=Math.max(mi,mx*.3),W=Math.max(mo,mx*.15),k=290/(U+W);
+  // Entradas e saídas usam a mesma escala: cada metade recebe altura proporcional ao seu maior valor.
+  const ch=$('chart');ch.style.setProperty('--n',ds.length);ch.style.setProperty('--u',U*k+24+'px');ch.style.setProperty('--d',W*k+24+'px');
+  ch.innerHTML=ds.map(([d,x])=>calB(d,`data-go="${d}" aria-label="${dShort(d)}: entrou ${R(x.in)}, saiu ${R(x.out)}"`,`<div class="up">${barra(x.in,k,'bottom')}</div><div class="dw">${barra(x.out,k,'top')}</div>`)).join('');
+  mTip();rola($('chart'),month+S);
   const F=cur&&forecast(S);$('fc').hidden=!cur;$('fc').className=F&&F.net<0?'bad':'';if(cur)$('fc').innerHTML=F?`<div><h3>${F.net<0?'No ritmo atual, vai faltar dinheiro no fim do mês':'Previsão para o fim do mês'}</h3><p class="mut">Deve entrar ${R0(F.in)} e sair ${R0(F.out)}${F.due?`, já contando ${R0(F.due)} de contas fixas a pagar`:''}. A conta usa a média dos últimos ${F.n} dias.</p></div><b class="num">${F.net<0?'Falta ':'Sobra '}${R0(Math.abs(F.net))}</b>`:'<div><h3>Previsão para o fim do mês</h3><p class="mut">Aparece depois de 7 dias de lançamentos.</p></div>';
   const all=Object.keys(shops).filter(i=>!shops[i].archived);$('cmp').hidden=all.length<2;
   $('cmpL').innerHTML=all.map(i=>[i,sum(i,a,b)]).sort((x,y)=>(y[1].in-y[1].out)-(x[1].in-x[1].out)).map(([i,x])=>row(esc(shops[i].name),`Entrou ${R(x.in)}, saiu ${R(x.out)}${x.in?` (${pt(pct(x))})`:''}`,'Sobrou '+R0(x.in-x.out),x.out>x.in?'out':'',x.in||x.out?Math.min(100,pct(x)):0,`data-shop="${esc(i)}"`)).join('');
@@ -143,6 +150,8 @@ function rFind(s=sum(S,month+'-01',mEnd(month))){const nz=x=>String(x).normalize
   const l=s.list.filter(m=>nz([m.to,m.n,CO[m.c],CI[m.c]].join(' ')).includes(q)).sort((a,b)=>b.d<a.d?-1:1),t=l.reduce((x,m)=>x+(m.k==='in'?m.v:-m.v),0);
   $('mFind').innerHTML=l.length?`<li class="none">${l.length} lançamento${l.length>1?'s':''} no mês, saldo de ${R(t)}${l.length>50?'. Mostrando os 50 mais recentes':''}</li>`+l.slice(0,50).map(m=>mvRow(m,0,1)).join(''):none('Nada encontrado neste mês.')}
 
+for(const ev of['mouseover','focusin'])$('chart').addEventListener(ev,e=>{const b=e.target.closest('[data-go]');if(b&&!b.disabled)mTip(b.dataset.go)});for(const ev of['mouseleave','focusout'])$('chart').addEventListener(ev,()=>mTip());
+
 /* ---------- gráficos de faturamento (entradas, sem reforço de troco) ---------- */
 let gSel='',G=null;
 const fat=d=>sum(S,d,d).in,mNome=m=>D(m+'-01').toLocaleDateString('pt-BR',{month:'long'}),K=c=>c>=100000?(c/100000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':Math.round(c/100).toLocaleString('pt-BR'),SEM=['segunda','terça','quarta','quinta','sexta','sábado','domingo'],dow=d=>(D(d).getDay()+6)%7;
@@ -153,8 +162,8 @@ function rGraf(){const a=month+'-01',b=mEnd(month),t=today(),cur=month===t.slice
   $('gLab').textContent=D(a).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,x=>x.toUpperCase());$('gNext').disabled=month>=t.slice(0,7);
   $('gTot').textContent=R(tot);$('gVs').textContent=pt?`${dif(tot,pt)==='igual'?'Praticamente igual a':dif(tot,pt)+' de'} ${mNome(pm)}${cur?' até o mesmo dia':''}, que teve ${R(pt)}.`:`Sem faturamento em ${mNome(pm)} para comparar.`;$('gAvg').textContent=R(Math.round(avg));$('gBest').textContent=best?R(best[1]):'–';$('gBestL').textContent=best?'Melhor dia: '+dShort(best[0]):'Melhor dia';
   if(!L.some(x=>x[0]===gSel&&x[1]))gSel=v.length?v[v.length-1][0]:'';G={avg,t};
-  $('gCols').innerHTML=L.map(([d,x])=>`<button data-g="${d}" aria-pressed="${d===gSel}" ${x?'':'disabled'} aria-label="${dShort(d)}: ${R(x)}"><i style="height:${x/mx*100}%"></i></button>`).join('');
-  $('gDn').innerHTML=L.map((x,i)=>`<span>${i%5===0?i+1:''}</span>`).join('');$('gLine').hidden=!avg;$('gLine').style.bottom=avg/mx*100+'%';$('gAvgK').hidden=!avg;$('gAvgK').lastElementChild.textContent='Média: '+R0(avg);gRead(gSel);
+  const gm=204/mx;$('gCols').style.setProperty('--n',L.length);$('gCols').innerHTML=L.map(([d,x])=>calB(d,`data-g="${d}" aria-pressed="${d===gSel}" aria-label="${dShort(d)}: ${R(x)}"`,`<div>${barra(x,gm,'bottom')}</div>`)).join('');
+  $('gLine').hidden=!avg;$('gLine').style.top=230-avg*gm+'px';rola($('gCols'),month+S);$('gAvgK').hidden=!avg;$('gAvgK').lastElementChild.textContent='Média: '+R0(avg);gRead(gSel);
   const w0=add(ref,-dow(ref)),p0=add(w0,-7),W=SEM.map((n,i)=>[n,add(w0,i),fat(add(w0,i)),add(p0,i),fat(add(p0,i))]),wm=Math.max(1,...W.flatMap(x=>[x[2],x[4]])),n=dow(ref)+1,wa=W.slice(0,n).reduce((q,x)=>q+x[2],0),wb=W.slice(0,n).reduce((q,x)=>q+x[4],0);
   $('wT').textContent=cur?'Esta semana e a passada':'Última semana do mês e a anterior';const rg=d=>`${add(d,0).slice(8)}/${d.slice(5,7)} a ${add(d,6).slice(8)}/${add(d,6).slice(5,7)}`;$('wA').textContent=rg(w0)+' (número em cima)';$('wB').textContent=rg(p0);
   $('wS').textContent=wa||wb?`${cur&&n<7?`Até ${SEM[n-1]}`:'Na semana'}, entraram ${R(wa)}${!wb?'':wa===wb?', o mesmo da semana anterior':`, ${dif(wa,wb)==='igual'?'quase igual à':dif(wa,wb)+' da'} semana anterior`}.`:'Nenhuma venda nestas duas semanas.';
@@ -171,7 +180,7 @@ function rAcc(i){const e=$('acc'),W=e.clientWidth;if(!W||!G?.A)return;const{A,B,
 const accI=e=>{const b=$('acc').getBoundingClientRect(),n=Math.max(G.A.length,G.B.length,+mEnd(month).slice(8));return Math.round((e.clientX-b.left-58)/(b.width-74)*(n-1))};
 $('acc').addEventListener('pointermove',e=>rAcc(accI(e)));$('acc').addEventListener('pointerdown',e=>rAcc(accI(e)));$('acc').addEventListener('pointerleave',()=>rAcc());
 const roA=new ResizeObserver(()=>rAcc());roA.observe($('acc'));
-$('gCols').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||b.disabled)return;gSel=b.dataset.g;for(const x of $('gCols').children)x.setAttribute('aria-pressed',x===b);gRead(gSel)});
+$('gCols').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||b.disabled||!fat(b.dataset.g))return;gSel=b.dataset.g;for(const x of $('gCols').children)x.setAttribute('aria-pressed',x===b);gRead(gSel)});
 $('gCols').addEventListener('mouseover',e=>{const b=e.target.closest('[data-g]');if(b&&!b.disabled)gRead(b.dataset.g)});$('gCols').addEventListener('mouseleave',()=>gRead(gSel));
 
 $('sLim').innerHTML=Object.entries(CO).filter(([k])=>!NEUTRAL[k]).map(([k,v])=>`<label>${v}<input id="lim-${k}" class="money" inputmode="numeric" placeholder="Sem limite" autocomplete="off"></label>`).join('');
