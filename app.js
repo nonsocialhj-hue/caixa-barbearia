@@ -20,10 +20,10 @@ const real={shops:{},days:{}};
 
 /* ---------- contas ---------- */
 const cfg=id=>({...DEF,limits:{},...(shops[id]?.cfg||{})}),day=(id,d)=>days[id]?.[d]||{};
-const moves=o=>Object.entries(o.moves||{}).filter(([,m])=>m&&m.v>0).map(([id,m])=>({id,...m})).sort((a,b)=>(a.at||0)-(b.at||0));
+const moves=o=>Object.entries(o.moves||{}).filter(([,m])=>m&&typeof m==='object').map(([id,m])=>({id,...m,v:+m.v||0})).sort((a,b)=>(a.at||0)-(b.at||0));
 function sum(id,a,b){const r={in:0,out:0,cin:0,cout:0,cat:{},pay:{},dest:{},n:0,list:[]};
   for(const d of Object.keys(days[id]||{}))if(d>=a&&d<=b){const l=moves(days[id][d]);if(l.length)r.n++;
-    for(const m of l){r.list.push({...m,d});const i=m.k==='in';if(m.p==='dinheiro')r[i?'cin':'cout']+=m.v;if(NEUTRAL[m.c])continue;
+    for(const m of l){r.list.push({...m,d});const i=m.k==='in';if(m.p==='dinheiro')r[i?'cin':'cout']+=m.v;if(!m.v||NEUTRAL[m.c])continue;
       r[i?'in':'out']+=m.v;r.cat[m.c]=(r.cat[m.c]||0)+m.v;if(i)r.pay[m.p]=(r.pay[m.p]||0)+m.v;else{const k=(m.to||'').trim().toLowerCase();(r.dest[k]??={t:m.to,v:0,c:m.c}).v+=m.v}}}
   return r}
 function opening(id,d){const o=day(id,d);if(o.close)return o.close.opening||0;if(o.opening!=null)return o.opening;
@@ -36,22 +36,22 @@ function alerts(id,d){const a=[],c=cfg(id),h=health(id,d),t=sum(id,d,d),w=sum(id
     push(h.lv,h.s.out>h.s.in?`Saiu ${R(h.s.out-h.s.in)} a mais do que entrou em 30 dias`:`${pt(h.p)} do que entrou em 30 dias já saiu`,`O maior gasto é ${CO[top[0]].toLowerCase()}, com ${R(top[1])}.`+(h.few?' Ainda há poucos dias lançados, então acompanhe.':''))}
   const ex=expected(id,d);if(ex<0&&!day(id,d).close)push('risk',`A gaveta está negativa em ${R(-ex)}`,'Saiu mais dinheiro vivo do que havia. Confira o valor inicial ou se alguma saída foi por Pix.');
   if(w.n>=3&&w.out>w.in)push('risk','Os últimos 7 dias fecharam no vermelho',`Entrou ${R(w.in)} e saiu ${R(w.out)}.`);
-  if(t.out>t.in&&t.out){const b=t.list.filter(x=>x.k==='out'&&!NEUTRAL[x.c]).sort((x,y)=>y.v-x.v)[0];push('warn','Neste dia saiu mais do que entrou',`A maior saída foi ${R(b.v)} para ${b.to} (${CO[b.c].toLowerCase()}).`)}
+  if(t.out>t.in&&t.out){const b=t.list.filter(x=>x.k==='out'&&!NEUTRAL[x.c]).sort((x,y)=>y.v-x.v)[0];push('warn','Neste dia saiu mais do que entrou',`A maior saída foi ${R(b.v)}${b.to?` para ${b.to}`:''} (${CO[b.c].toLowerCase()}).`)}
   for(const[k,l]of Object.entries(c.limits)){const v=ms.cat[k]||0;if(!l||!CO[k])continue;if(v>l)push('risk',`${CO[k]} passou do limite do mês`,`Já foram ${R(v)} de um limite de ${R(l)}.`);else if(v>=l*.8)push('warn',`${CO[k]} está perto do limite do mês`,`Já foram ${R(v)}. Restam ${R(l-v)}.`)}
   const pm=addM(m,-1),pe=mEnd(pm),same=pm+d.slice(7),ps=sum(id,pm+'-01',same<pe?same:pe);
   Object.entries(ms.cat).filter(([k,v])=>CO[k]&&k!=='dono'&&ps.cat[k]&&v>ps.cat[k]*1.3&&v-ps.cat[k]>=10000).sort((x,y)=>y[1]-ps.cat[y[0]]-x[1]+ps.cat[x[0]]).slice(0,2).forEach(([k,v])=>push('warn',`${CO[k]} subiu ${Math.round((v/ps.cat[k]-1)*100)}% em relação ao mês passado`,`Foram ${R(v)} até este dia, contra ${R(ps.cat[k])} no mesmo período.`));
   const ow=h.s.cat.dono||0;if(!h.few&&h.s.in&&ow/h.s.in*100>c.owner)push('warn',`A retirada do dono chegou a ${Math.round(ow/h.s.in*100)}% do que entrou`,`Foram ${R(ow)} em 30 dias. O combinado é até ${c.owner}%.`);
   const cl=Object.keys(days[id]||{}).filter(x=>x<=d&&days[id][x].close).sort().slice(-7).map(x=>days[id][x].close.diff||0),bad=cl.filter(x=>x<-c.tol);if(bad.length>1)push('risk',`Faltou dinheiro na gaveta em ${bad.length} dos últimos ${cl.length} fechamentos`,`Somando, faltaram ${R(-bad.reduce((x,y)=>x+y,0))}.`);
   const op=Object.keys(days[id]||{}).filter(x=>x<today()&&x!==d&&x>=add(today(),-30)&&!days[id][x].close&&moves(days[id][x]).length).sort();if(op.length)push('warn',op.length>1?`${op.length} dias ficaram sem fechar`:`O caixa de ${dShort(op[0])} ficou sem fechar`,'Feche para o troco do dia seguinte bater.',op[0]);
-  if(d===today()){bills(id).filter(b=>!b.done&&b.left<=3).forEach(b=>push(b.left<0?'risk':'warn',b.left<0?`${b.name} está em atraso`:`${b.name} vence ${b.left?`em ${b.left} dia${b.left>1?'s':''}`:'hoje'}`,`${R(b.v)}, com vencimento em ${dShort(b.due)}.`,null,'contas'));
+  if(d===today()){bills(id).filter(b=>!b.done&&b.due&&b.left<=3).forEach(b=>push(b.left<0?'risk':'warn',b.left<0?`${b.name} está em atraso`:`${b.name} vence ${b.left?`em ${b.left} dia${b.left>1?'s':''}`:'hoje'}`,`${b.v?R(b.v):'Valor não informado'}, com vencimento em ${dShort(b.due)}.`,null,'contas'));
     const F=forecast(id);if(F&&F.net<0)push('risk',`No ritmo atual, o mês fecha com falta de ${R0(-F.net)}`,`A previsão é entrar ${R0(F.in)} e sair ${R0(F.out)}.`)}
   return a.sort((x,y)=>(y.lv==='risk')-(x.lv==='risk'))}
 
 /* ---------- contas fixas e previsão ---------- */
 const low=x=>String(x||'').trim().toLowerCase();
 const isFx=(f,m)=>m.k==='out'&&(m.fx===f.id||!m.fx&&m.c===f.c&&!!f.to&&low(m.to)===low(f.to));
-function bills(id,m=today().slice(0,7)){const l=sum(id,m+'-01',mEnd(m)).list,t=today(),e=mEnd(m);return Object.entries(shops[id]?.fixed||{}).filter(([,f])=>f&&f.v>0).map(([k,f])=>{const o={id:k,...f},due=m+'-'+String(Math.min(f.day||1,+e.slice(8))).padStart(2,'0'),p=l.filter(x=>isFx(o,x));
-  return{...o,due,paid:p.reduce((q,x)=>q+x.v,0),on:p[0]?.d,done:!!p.length||!!f.ok?.[m],left:Math.round((D(due)-D(t))/864e5)}}).sort((a,b)=>a.done-b.done||(a.due<b.due?-1:1))}
+function bills(id,m=today().slice(0,7)){const l=sum(id,m+'-01',mEnd(m)).list,t=today(),e=mEnd(m);return Object.entries(shops[id]?.fixed||{}).filter(([,f])=>f).map(([k,f])=>{const o={id:k,...f,v:+f.v||0,name:f.name||CO[f.c]||'Conta'},due=f.day?m+'-'+String(Math.min(f.day,+e.slice(8))).padStart(2,'0'):'',p=l.filter(x=>isFx(o,x));
+  return{...o,due,paid:p.reduce((q,x)=>q+x.v,0),on:p[0]?.d,done:!!p.length||!!f.ok?.[m],left:due?Math.round((D(due)-D(t))/864e5):null}}).sort((a,b)=>a.done-b.done||((a.due||'z')<(b.due||'z')?-1:1))}
 function forecast(id){const t=today(),m=t.slice(0,7),first=Object.keys(days[id]||{}).filter(d=>d<=t&&moves(days[id][d]).length).sort()[0];if(!first)return null;
   const n=Math.min(28,Math.round((D(t)-D(first))/864e5)+1);if(n<7)return null;const w=sum(id,add(t,1-n),t),s=sum(id,m+'-01',t),B=bills(id,m),rem=+mEnd(m).slice(8)-+t.slice(8);
   const fx=w.list.filter(x=>!NEUTRAL[x.c]&&B.some(f=>isFx(f,x))).reduce((q,x)=>q+x.v,0),due=B.filter(f=>!f.done).reduce((q,f)=>q+f.v,0),i=s.in+w.in/n*rem,o=s.out+(w.out-fx)/n*rem+due;return{in:i,out:o,net:i-o,due,n}}
@@ -70,7 +70,8 @@ let tt;function toast(t,undo){const e=$('toast'),b=e.querySelector('button');e.f
 
 /* ---------- tela ---------- */
 const row=(a,b,v,c,w,at='')=>`<li><${at?'button':'div'} class="row" ${at}><span><b>${a}</b><small>${b}</small></span><b class="num ${c}">${v}</b>${w==null?'':`<span class="bar ${c==='in'?'b':''}"><i style="width:${Math.min(100,w)}%"></i></span>`}</${at?'button':'div'}></li>`;
-const mvRow=(m,tot,withDay)=>row(esc(m.k==='in'?CI[m.c]||'Entrada':m.to||'Sem destino'),[withDay&&dShort(m.d),m.k==='out'&&CO[m.c],(m.k==='in'?PI:PO)[m.p],m.n].filter(Boolean).map(esc).join(' · ')+(NEUTRAL[m.c]?' · só muda de lugar, não conta como '+(m.k==='in'?'venda':'gasto'):''),(m.k==='in'?'+ ':'− ')+fm(m.v),m.k,tot&&!NEUTRAL[m.c]?m.v/tot*100:null,withDay?`data-go="${esc(m.d)}"`:`data-id="${esc(m.id)}"`);
+const PG='Pagamento não informado',vl=m=>m.v?(m.k==='in'?'+ ':'− ')+fm(m.v):'sem valor';
+const mvRow=(m,tot,withDay)=>row(esc(m.k==='in'?CI[m.c]||'Entrada':m.to||'Sem destino'),[withDay&&dShort(m.d),m.k==='out'&&CO[m.c],(m.k==='in'?PI:PO)[m.p]||PG,m.n].filter(Boolean).map(esc).join(' · ')+(NEUTRAL[m.c]?' · só muda de lugar, não conta como '+(m.k==='in'?'venda':'gasto'):''),vl(m),m.v?m.k:'mut',tot&&!NEUTRAL[m.c]?m.v/tot*100:null,withDay?`data-go="${esc(m.d)}"`:`data-id="${esc(m.id)}"`);
 const none=t=>`<li class="none">${t}</li>`;
 function setVal(e,v){if(document.activeElement!==e&&!e.dataset.dirty)e.value=v}
 
@@ -106,21 +107,21 @@ function rDay(){const o=day(S,date),s=sum(S,date,date),h=health(S,date),c=cfg(S)
   $('lOut').innerHTML=O.sort((a,b)=>b.v-a.v).map(m=>mvRow(m,s.out)).join('')||none('Nenhuma saída lançada neste dia.');
   const op=opening(S,date),ex=op+s.cin-s.cout;setVal($('opening'),fm(op));$('opening').disabled=shut;$('eIn').textContent=fm(s.cin);$('eOut').textContent=fm(s.cout);$('eExp').textContent=R(ex);
   $('cf').hidden=shut;$('doneBox').hidden=!shut;$('cfT').textContent=shut?'Caixa fechado':'Fechar o caixa';
-  if(shut){const k=o.close,at=new Date(k.at||0);$('doneBox').innerHTML=`<div class="msg ${Math.abs(k.diff)>c.tol?'risk':''}"><b>${k.diff?(k.diff<0?'Faltaram ':'Sobraram ')+R(Math.abs(k.diff)):'A gaveta bateu certinho'}</b></div><dl><dt>Contado na gaveta</dt><dd>${R(k.counted)}</dd><dt>Ficou de troco</dt><dd>${R(k.leave)}</dd><dt>Levado para</dt><dd>${k.sent?esc(k.sentTo)+', '+R(k.sent):'Nada retirado'}</dd><dt>Fechado em</dt><dd>${at.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${k.by?', por '+esc(k.by):''}</dd>${k.note?`<dt>Observação</dt><dd>${esc(k.note)}</dd>`:''}</dl><div class="foot"><button class="btn pri" id="copy">Copiar resumo para o WhatsApp</button><button class="btn" id="reopen">Reabrir para corrigir</button></div>`}
+  if(shut){const k=o.close,at=new Date(k.at||0);$('doneBox').innerHTML=`<div class="msg ${Math.abs(k.diff)>c.tol?'risk':''}"><b>${k.counted==null?'Fechado sem contar a gaveta':k.diff?(k.diff<0?'Faltaram ':'Sobraram ')+R(Math.abs(k.diff)):'A gaveta bateu certinho'}</b></div><dl><dt>Contado na gaveta</dt><dd>${k.counted==null?'Não informado':R(k.counted)}</dd><dt>Ficou de troco</dt><dd>${R(k.leave)}</dd><dt>Levado para</dt><dd>${k.sent?esc(k.sentTo||'Não informado')+', '+R(k.sent):'Nada retirado'}</dd><dt>Fechado em</dt><dd>${at.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${k.by?', por '+esc(k.by):''}</dd>${k.note?`<dt>Observação</dt><dd>${esc(k.note)}</dd>`:''}</dl><div class="foot"><button class="btn pri" id="copy">Copiar resumo para o WhatsApp</button><button class="btn" id="reopen">Reabrir para corrigir</button></div>`}
   else{setVal($('by'),ls.get('caixa-by')||'');cMsg()}}
 
 function rBills(){const B=bills(S);$('cLeft').textContent=R(B.filter(b=>!b.done).reduce((q,b)=>q+b.v,0));$('cPaid').textContent=R(B.reduce((q,b)=>q+b.paid,0));const L=B.filter(b=>!b.done&&b.left<0).length;$('cLate').textContent=L;$('cLate').className=L?'out':'';
-  $('bills').innerHTML=B.map(b=>`<li class="${b.done?'paid':b.left<0?'late':''}"><div class="bill"><div class="due">dia<b>${+b.due.slice(8)}</b></div><button class="t" data-fx="${esc(b.id)}" aria-label="Editar ${esc(b.name)}"><b>${esc(b.name)}</b><small>${b.done?(b.on?'Paga em '+dShort(b.on):'Marcada como paga'):b.left<0?`Atrasada há ${-b.left} dia${b.left<-1?'s':''}`:b.left?`Vence em ${b.left} dia${b.left>1?'s':''}`:'Vence hoje'}${b.to&&low(b.to)!==low(b.name)?' · '+esc(b.to):''}</small></button><b class="num">${fm(b.paid||b.v)}</b>${b.done?(b.on?'':`<div class="foot"><button class="link" data-ok="${esc(b.id)}">Desmarcar</button></div>`):`<div class="foot"><button class="btn pri" data-pay="${esc(b.id)}">Pagar</button><button class="btn" data-ok="${esc(b.id)}">Já paguei</button></div>`}</div></li>`).join('')||none('Cadastre aluguel, energia, internet e outras contas que vencem todo mês. O app avisa antes do vencimento e melhora a previsão do mês.')}
+  $('bills').innerHTML=B.map(b=>`<li class="${b.done?'paid':b.left<0?'late':''}"><div class="bill"><div class="due">${b.due?`dia<b>${+b.due.slice(8)}</b>`:'sem<br>data'}</div><button class="t" data-fx="${esc(b.id)}" aria-label="Editar ${esc(b.name)}"><b>${esc(b.name)}</b><small>${b.done?(b.on?'Paga em '+dShort(b.on):'Marcada como paga'):!b.due?'Sem vencimento':b.left<0?`Atrasada há ${-b.left} dia${b.left<-1?'s':''}`:b.left?`Vence em ${b.left} dia${b.left>1?'s':''}`:'Vence hoje'}${b.to&&low(b.to)!==low(b.name)?' · '+esc(b.to):''}</small></button><b class="num">${b.paid||b.v?fm(b.paid||b.v):'sem valor'}</b>${b.done?(b.on?'':`<div class="foot"><button class="link" data-ok="${esc(b.id)}">Desmarcar</button></div>`):`<div class="foot"><button class="btn pri" data-pay="${esc(b.id)}">Pagar</button><button class="btn" data-ok="${esc(b.id)}">Já paguei</button></div>`}</div></li>`).join('')||none('Cadastre aluguel, energia, internet e outras contas que vencem todo mês. O app avisa antes do vencimento e melhora a previsão do mês.')}
 const NT=[20000,10000,5000,2000,1000,500,200];$('nts').innerHTML=NT.map(v=>`<label>R$ ${v/100}<input id="nt-${v}" type="number" inputmode="numeric" min="0" max="9999" placeholder="0"></label>`).join('')+'<label>Moedas<input id="nt-m" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>';
 const optC=o=>Object.entries(o).filter(([k])=>!NEUTRAL[k]).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('t-cat').innerHTML=optC(CI);$('x-c').innerHTML=optC(CO);
 function openTot(){for(const p in PI)$('t-'+p).value='';$('t-cat').value='corte';tMsg();$('dTot').showModal();$('t-dinheiro').focus()}
 function tMsg(){const v=Object.keys(PI).reduce((q,p)=>q+cents($('t-'+p).value),0),j=sum(S,date,date).in;$('tMsg').className='msg'+(j?' warn':'');$('tMsg').textContent=(v?`Total a lançar: ${R(v)}. `:'')+(j?`Este dia já tem ${R(j)} em entradas, e os totais serão somados.`:v?'':'Total a lançar: R$ 0,00.');return v}
-function openFx(id){fxEd=id||'';const f=id?shops[S].fixed[id]:{};$('xT').textContent=id?'Editar conta fixa':'Nova conta fixa';$('x-name').value=f.name||'';$('x-v').value=f.v?fm(f.v):'';$('x-day').value=f.day||'';$('x-c').value=f.c||'aluguel';$('x-to').value=f.to||'';$('xDel').hidden=!id;$('xMsg').hidden=true;$('dFx').showModal();$('x-name').focus()}
+function openFx(id){fxEd=id||'';const f=id?shops[S].fixed[id]:{};$('xT').textContent=id?'Editar conta fixa':'Nova conta fixa';$('x-name').value=f.name||'';$('x-v').value=f.v?fm(f.v):'';$('x-day').value=f.day||'';$('x-c').value=f.c||'aluguel';$('x-to').value=f.to||'';$('xDel').hidden=!id;$('dFx').showModal();$('x-name').focus()}
 const saveFx=(id,p)=>save('shops/'+S,{fixed:{[id]:p}});
 function cMsg(){const e=$('counted'),m=$('cMsg'),n=cents(e.value),ex=expected(S,date),diff=n-ex,c=cfg(S),big=Math.abs(diff)>c.tol;
   if(!$('leave').dataset.dirty)$('leave').value=e.value?fm(Math.min(n,shops[S].float||0)):'';
-  const lv=cents($('leave').value),sent=n-lv;m.className='msg'+(!e.value?'':big?' risk':diff?' warn':'');
-  m.textContent=!e.value?`Conte as notas e moedas. O esperado é ${R(ex)}.`:lv>n?'O troco para amanhã é maior do que o valor contado.':(diff?`${diff<0?'Faltam':'Sobram'} ${R(Math.abs(diff))}. `+(big?'Escreva o motivo na observação. ':''):'Bateu certinho. ')+(sent?`${R(sent)} vão para: ${$('sentTo').value}.`:'Todo o valor fica na gaveta.')}
+  const lv=cents($('leave').value),sent=Math.max(0,n-lv),pra=$('sentTo').value?'vão para: '+$('sentTo').value:'saem da gaveta';m.className='msg'+(!e.value?'':big?' risk':diff?' warn':'');
+  m.textContent=!e.value?`O esperado na gaveta é ${R(ex)}. Se preferir, feche sem contar.`:(diff?`${diff<0?'Faltam':'Sobram'} ${R(Math.abs(diff))}. `+(big?'Se quiser, anote o motivo na observação. ':''):'Bateu certinho. ')+(lv>n?`O troco de amanhã é ${R(lv-n)} maior do que o contado.`:sent?`${R(sent)} ${pra}.`:'Todo o valor fica na gaveta.')}
 
 const barra=(v,m,l)=>v?`<i style="height:${Math.max(3,v*m)}px"></i><em style="${l}:${Math.max(3,v*m)}px">${Math.round(v/100).toLocaleString('pt-BR')}</em>`:'';
 const calB=(d,at,x)=>{const t=today(),w=D(d).getDay();return`<button ${at} ${d>t?'disabled':''} class="${d===t?'now':''}">${x}<span class="${w?'':'sun'}"><b>${+d.slice(8)}</b>${['dom','seg','ter','qua','qui','sex','sáb'][w]}</span></button>`};
@@ -143,8 +144,8 @@ function rMonth(){const a=month+'-01',b=mEnd(month),t=today(),s=sum(S,a,b),cur=m
   $('mCat').innerHTML=E(CO).map(([k,v])=>row(CO[k],[`${Math.round(v/s.out*100)}% das saídas`,p.cat[k]&&`${R0(p.cat[k])} no mês passado`,lim[k]&&`limite ${R0(lim[k])}`].filter(Boolean).join(' · '),fm(v),'out',v/s.out*100)).join('')||none('Nenhuma saída neste mês.');
   $('mDest').innerHTML=Object.values(s.dest).sort((x,y)=>y.v-x.v).slice(0,8).map(x=>row(esc(x.t||'Sem destino'),CO[x.c]||'',fm(x.v),'out',x.v/s.out*100)).join('')||none('Nenhum destino neste mês.');
   $('mInc').innerHTML=E(CI).map(([k,v])=>row(CI[k],`${Math.round(v/s.in*100)}% das entradas`,fm(v),'in',v/s.in*100)).join('')||none('Nenhuma entrada neste mês.');
-  $('mPay').innerHTML=Object.entries(s.pay).sort((x,y)=>y[1]-x[1]).map(([k,v])=>row(esc(PI[k]||k),`${Math.round(v/s.in*100)}% das entradas`,fm(v),'in',v/s.in*100)).join('')||none('Nenhuma entrada neste mês.');
-  $('mTab').innerHTML=ds.filter(([d,x])=>x.n||day(S,d).close).reverse().map(([d,x])=>{const k=day(S,d).close,q=k?.diff||0;return[`<button class="link" data-go="${d}">${dShort(d)}</button>`,fm(x.in),fm(x.out),(x.in<x.out?'−':'')+fm(Math.abs(x.in-x.out)),k?(q?`<b class="${Math.abs(q)>cfg(S).tol?'out':''}">${q<0?'faltou':'sobrou'} ${fm(Math.abs(q))}</b>`:'certo'):'<b class="out">sem fechar</b>',k?(k.sent?esc(k.sentTo)+' '+fm(k.sent):'ficou na gaveta'):'–']}).map(r=>'<tr>'+r.map((x,i)=>`<td data-l="${['Dia','Entrou','Saiu','Sobrou','Gaveta','Levado para'][i]}">${x}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="6" data-l="">Nenhum lançamento neste mês.</td></tr>';
+  $('mPay').innerHTML=Object.entries(s.pay).sort((x,y)=>y[1]-x[1]).map(([k,v])=>row(esc(PI[k]||'Não informado'),`${Math.round(v/s.in*100)}% das entradas`,fm(v),'in',v/s.in*100)).join('')||none('Nenhuma entrada neste mês.');
+  $('mTab').innerHTML=ds.filter(([d,x])=>x.n||day(S,d).close).reverse().map(([d,x])=>{const k=day(S,d).close,q=k?.diff||0;return[`<button class="link" data-go="${d}">${dShort(d)}</button>`,fm(x.in),fm(x.out),(x.in<x.out?'−':'')+fm(Math.abs(x.in-x.out)),k?(q?`<b class="${Math.abs(q)>cfg(S).tol?'out':''}">${q<0?'faltou':'sobrou'} ${fm(Math.abs(q))}</b>`:k.counted==null?'não contada':'certo'):'<b class="out">sem fechar</b>',k?(k.sent?esc(k.sentTo||'não informado')+' '+fm(k.sent):'ficou na gaveta'):'–']}).map(r=>'<tr>'+r.map((x,i)=>`<td data-l="${['Dia','Entrou','Saiu','Sobrou','Gaveta','Levado para'][i]}">${x}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="6" data-l="">Nenhum lançamento neste mês.</td></tr>';
   rFind(s)}
 function rFind(s=sum(S,month+'-01',mEnd(month))){const nz=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=nz($('find').value.trim());if(!q){$('mFind').innerHTML='';return}
   const l=s.list.filter(m=>nz([m.to,m.n,CO[m.c],CI[m.c]].join(' ')).includes(q)).sort((a,b)=>b.d<a.d?-1:1),t=l.reduce((x,m)=>x+(m.k==='in'?m.v:-m.v),0);
@@ -195,8 +196,8 @@ function go(o){if(o.shop){S=o.shop;ls.set('caixa-shop',S)}if(o.date){date=o.date
 const pick=n=>document.querySelector(`#mf input[name=${n}]:checked`)?.value;
 const chips=(o,n)=>Object.entries(o).map(([k,v])=>`<label><input type="radio" name="${n}" id="${n}-${k}" value="${k}"><span>${v}</span></label>`).join('');
 function openDlg(k,m,pre){kind=k;edit=m||null;fxId=(m||pre)?.fx||'';const q=m||pre;const out=k==='out';$('mf').className=out?'o':'';$('mT').textContent=(m?'Editar ':'Nova ')+(out?'saída':'entrada');$('mCatL').textContent=out?'Com o que foi gasto?':'De onde veio?';$('mPayL').textContent=out?'De onde saiu o dinheiro?':'Como foi pago?';
-  $('mCats').innerHTML=chips(out?CO:CI,'cat');$('mPays').innerHTML=chips(out?PO:PI,'pay');$('mVal').value=q?fm(q.v):'';$('mDst').value=q?.to||'';$('mNote').value=q?.n||'';
-  if(q||!out)$('cat-'+(q?.c||'corte')).checked=true;if(!out||q?.p)$('pay-'+(q?.p||'dinheiro')).checked=true;
+  $('mCats').innerHTML=chips(out?CO:CI,'cat');$('mPays').innerHTML=chips(out?PO:PI,'pay');$('mVal').value=q?.v?fm(q.v):'';$('mDst').value=q?.to||'';$('mNote').value=q?.n||'';
+  if(q||!out)$('cat-'+(q?.c||'corte')).checked=true;const pg=q?q.p:out?'':'dinheiro';if(pg)$('pay-'+pg).checked=true;
   $('dests').innerHTML=[...new Set(sum(S,'0','9').list.map(x=>x.to).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
   $('mDestL').hidden=!out;$('mDel').hidden=!m;$('mMore').hidden=!!q;$('mSave').className='btn '+(out?'red':'pri');$('mMsg').dataset.err='';dMsg();if(!$('dlg').open)$('dlg').showModal();$('mVal').focus()}
 function dMsg(err){const c=pick('cat'),e=$('mMsg');$('mPayF').hidden=!!NEUTRAL[c];$('mDestT').textContent=HINT[c]||'Para onde ou para quem foi?';let t=err||'',lv=err?'risk':'';
@@ -206,13 +207,12 @@ function dMsg(err){const c=pick('cat'),e=$('mMsg');$('mPayF').hidden=!!NEUTRAL[c
       if(lim&&mc>lim){t=`Com esta saída, ${CO[c].toLowerCase()} passa do limite do mês em ${R(mc-lim)}.`;lv='risk'}
       else if(s.in&&p>=f.warn){t=`Com esta saída, ${Math.round(p)}% do que entrou em 30 dias terá saído.`;lv=p>=f.risk?'risk':'warn'}}}
   e.hidden=!t;e.textContent=t;e.className='msg '+lv}
-async function saveMove(more){const c=pick('cat'),v=cents($('mVal').value),p=NEUTRAL[c]?'dinheiro':pick('pay'),to=$('mDst').value.trim();
-  const er=!v?['Informe o valor.','mVal']:!c?['Escolha o tipo.','cat-'+Object.keys(kind==='out'?CO:CI)[0]]:!p?['Diga como foi pago.','pay-dinheiro']:kind==='out'&&!to?['Diga para onde ou para quem foi o dinheiro.','mDst']:null;
-  if(er){dMsg(er[0]);$(er[1]).focus();return}
+async function saveMove(more){const c=pick('cat')||(kind==='out'?'outroout':'outroin'),v=cents($('mVal').value),p=NEUTRAL[c]?'dinheiro':pick('pay')||'',to=$('mDst').value.trim();
   if(day(S,date).close){dMsg('Este caixa já foi fechado. Reabra o dia para lançar.');return}
   const id=edit?.id||uid(),m={k:kind,v,c,p,to:kind==='out'?to:'',n:$('mNote').value.trim(),at:edit?.at||Date.now(),...(fxId?{fx:fxId}:{})},d=date,sh=S,w=saveDay({moves:{[id]:m}},d,sh);
   if(more){const k=kind;$('mVal').value='';$('mDst').value='';$('mNote').value='';dMsg();$('mVal').focus()}else $('dlg').close();
-  if(await w)toast(`${kind==='out'?'Saída':'Entrada'} de ${R(v)} salva.`);else if(!more&&!$('dlg').open){openDlg(m.k,{...m,id})}}
+  const novo=!edit,nm=m.k==='out'?'Saída':'Entrada';
+  if(await w)v?toast(`${nm} de ${R(v)} salva.`):toast(`${nm} salva sem valor.`,novo?()=>saveDay({moves:{[id]:null}},d,sh):null);else if(!more&&!$('dlg').open){openDlg(m.k,{...m,id})}}
 
 /* ---------- eventos ---------- */
 document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('money')){const n=cents(t.value);t.value=n||/0/.test(t.value)?fm(Math.min(n,9999999999)):''}
@@ -226,6 +226,8 @@ $('addIn').onclick=()=>openDlg('in');$('addOut').onclick=()=>openDlg('out');$('d
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>{$('fech').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('counted').focus({preventScroll:true})};
 $('mX').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg')&&!cents($('mVal').value))$('dlg').close()};
+// Tocar de novo numa opção marcada desmarca.
+let era=null;$('mf').addEventListener('pointerdown',e=>{const x=e.target.closest('.chips label')?.querySelector('input');era=x?.checked?x:null});$('mf').addEventListener('click',e=>{if(era&&e.target===era){era.checked=false;era=null;dMsg()}});
 $('mf').onsubmit=e=>{e.preventDefault();saveMove()};$('mMore').onclick=()=>saveMove(true);
 $('mDel').onclick=async()=>{const{id,...m}=edit,d=date,s=S;delete m.d;$('dlg').close();if(await saveDay({moves:{[id]:null}},d,s))toast('Lançamento excluído.',()=>saveDay({moves:{[id]:m}},d,s))};
 document.querySelector('main').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -234,26 +236,27 @@ document.querySelector('main').addEventListener('click',async e=>{const b=e.targ
   if(b.id==='reopen'){const k=day(S,date).close,d=date,s=S;if(await saveDay({close:null}))toast('Caixa reaberto.',()=>saveDay({close:k},d,s))}
   if(b.id==='copy'){try{await navigator.clipboard.writeText(resumo());toast('Resumo copiado. É só colar na conversa.')}catch{toast('O navegador não deixou copiar.')}}});
 function resumo(){const k=day(S,date).close,s=sum(S,date,date),o=s.list.filter(m=>m.k==='out').sort((a,b)=>b.v-a.v),al=alerts(S,date).filter(a=>!a.go);
-  return[`*Fechamento ${shops[S].name}, ${dShort(date)}*`,`Entrou: ${R(s.in)}`,...Object.entries(s.pay).map(([p,v])=>`  ${PI[p]||p}: ${R(v)}`),`Saiu: ${R(s.out)}`,...o.map(m=>`  ${m.to} (${CO[m.c]}): ${R(m.v)}`),`*Sobrou: ${R(s.in-s.out)}*`,`Gaveta: ${k.diff?(k.diff<0?'faltaram ':'sobraram ')+R(Math.abs(k.diff)):'bateu certo'}`,k.sent?`Levado para ${k.sentTo}: ${R(k.sent)}`:'',k.note?`Obs.: ${k.note}`:'',...al.map(a=>`${a.lv==='risk'?'RISCO':'Atenção'}: ${a.t}`)].filter(Boolean).join('\n')}
-$('cf').onsubmit=async e=>{e.preventDefault();const n=cents($('counted').value),lv=cents($('leave').value),ex=expected(S,date),diff=n-ex,note=$('cNote').value.trim(),s=sum(S,date,date);if(lv>n){$('leave').focus();return}
-  if(Math.abs(diff)>cfg(S).tol&&!note){cMsg();$('cNote').focus();toast('Escreva o motivo da diferença na observação.');return}
+  return[`*Fechamento ${shops[S].name}, ${dShort(date)}*`,`Entrou: ${R(s.in)}`,...Object.entries(s.pay).map(([p,v])=>`  ${PI[p]||'Pagamento não informado'}: ${R(v)}`),`Saiu: ${R(s.out)}`,...o.map(m=>`  ${m.to?`${m.to} (${CO[m.c]})`:CO[m.c]}: ${m.v?R(m.v):'sem valor'}`),`*Sobrou: ${R(s.in-s.out)}*`,`Gaveta: ${k.counted==null?'não contada':k.diff?(k.diff<0?'faltaram ':'sobraram ')+R(Math.abs(k.diff)):'bateu certo'}`,k.sent?`${k.sentTo?'Levado para '+k.sentTo:'Retirado da gaveta'}: ${R(k.sent)}`:'',k.note?`Obs.: ${k.note}`:'',...al.map(a=>`${a.lv==='risk'?'RISCO':'Atenção'}: ${a.t}`)].filter(Boolean).join('\n')}
+$('cf').onsubmit=async e=>{e.preventDefault();const ex=expected(S,date),tem=!!$('counted').value,temL=!!$('leave').value,n=tem?cents($('counted').value):null,note=$('cNote').value.trim(),s=sum(S,date,date);
+  // Sem contagem, o app considera que a gaveta tem o valor esperado e não registra diferença.
+  const base=tem?n:Math.max(0,ex),lv=temL?cents($('leave').value):tem?0:base,diff=tem?n-ex:0;
   const by=$('by').value.trim();ls.set('caixa-by',by);const b=$('cGo');b.disabled=true;
-  const ok=await saveDay({close:{at:Date.now(),counted:n,expected:ex,diff,leave:lv,sent:n-lv,sentTo:$('sentTo').value,note,by,opening:opening(S,date),in:s.in,out:s.out}});b.disabled=false;if(ok){reset();render();toast('Caixa fechado.')}};
-$('sf').onsubmit=async e=>{e.preventDefault();const w=+$('sWarn').value,r=+$('sRisk').value;if(r<=w){toast('O nível de risco precisa ser maior que o de atenção.');$('sRisk').focus();return}
+  const ok=await saveDay({close:{at:Date.now(),counted:n,expected:ex,diff,leave:lv,sent:Math.max(0,base-lv),sentTo:$('sentTo').value,note,by,opening:opening(S,date),in:s.in,out:s.out}});b.disabled=false;if(ok){reset();render();toast('Caixa fechado.')}};
+$('sf').onsubmit=async e=>{e.preventDefault();const nu=(i,d)=>{const v=$(i).value.trim();return v===''||!(+v>=0)?d:+v},w=nu('sWarn',DEF.warn),r=nu('sRisk',DEF.risk);
   const limits={};for(const k in CO)if(!NEUTRAL[k])limits[k]=cents($('lim-'+k).value);
-  if(await save('shops/'+S,{name:$('sName').value.trim()||shops[S].name,float:cents($('sFloat').value),cfg:{warn:w,risk:r,owner:+$('sOwner').value,tol:cents($('sTol').value),limits}})){clean();render();toast('Ajustes salvos.')}};
-async function create(name,float,id=uid()){name=name.trim();if(!name)return;if(await save('shops/'+id,{name,float,created:Date.now()})){tab='dia';date=today();S=id;ls.set('caixa-shop',id);if(!demo&&!shops[id])shops[id]={name,float,created:Date.now()};go({shop:id});toast('Barbearia criada.');return true}}
+  if(await save('shops/'+S,{name:$('sName').value.trim()||shops[S].name,float:cents($('sFloat').value),cfg:{warn:w,risk:r,owner:nu('sOwner',DEF.owner),tol:$('sTol').value?cents($('sTol').value):DEF.tol,limits}})){clean();render();toast('Ajustes salvos.')}};
+async function create(name,float,id=uid()){const qt=Object.keys(shops).length;name=name.trim()||(qt?`Barbearia ${qt+1}`:'Minha barbearia');if(await save('shops/'+id,{name,float,created:Date.now()})){tab='dia';date=today();S=id;ls.set('caixa-shop',id);if(!demo&&!shops[id])shops[id]={name,float,created:Date.now()};go({shop:id});toast('Barbearia criada.');return true}}
 $('startF').onsubmit=async e=>{e.preventDefault();if(await create($('newShop').value,cents($('newFloat').value)))e.target.reset()};
 $('addShop').onsubmit=async e=>{e.preventDefault();if(await create($('nName').value,shops[S].float||0))e.target.reset()};
 $('arch').onclick=async e=>{const b=e.target;if(!/Confirmar/.test(b.textContent)){b.textContent='Confirmar: arquivar '+shops[S].name;return}const s=S;if(await save('shops/'+s,{archived:true})){tab='dia';reset();render();toast('Barbearia arquivada.',()=>save('shops/'+s,{archived:false}))}};
 $('csv').onclick=async()=>{const q=x=>{x=String(x??'');if(/^[=+\-@\t]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},s=sum(S,month+'-01',mEnd(month));
-  const L=[['Data','Movimento','Tipo','Para onde foi','Pagamento','Valor','Observação','Conta no resultado'].map(q).join(';'),...s.list.sort((a,b)=>a.d<b.d?-1:1).map(m=>[q(m.d.split('-').reverse().join('/')),q(m.k==='in'?'Entrada':'Saída'),q(CI[m.c]||CO[m.c]),q(m.to),q((m.k==='in'?PI:PO)[m.p]),(m.v/100).toFixed(2).replace('.',','),q(m.n),q(NEUTRAL[m.c]?'Não':'Sim')].join(';'))];
+  const L=[['Data','Movimento','Tipo','Para onde foi','Pagamento','Valor','Observação','Conta no resultado'].map(q).join(';'),...s.list.sort((a,b)=>a.d<b.d?-1:1).map(m=>[q(m.d.split('-').reverse().join('/')),q(m.k==='in'?'Entrada':'Saída'),q(CI[m.c]||CO[m.c]),q(m.to),q((m.k==='in'?PI:PO)[m.p]),m.v?(m.v/100).toFixed(2).replace('.',','):'',q(m.n),q(NEUTRAL[m.c]?'Não':'Sim')].join(';'))];
   try{await dl.save({filename:`caixa-${month}.csv`,data:'\ufeff'+L.join('\r\n')})}catch{toast('O arquivo não foi baixado.')}};
 
-$('tf').onsubmit=async e=>{e.preventDefault();const v=tMsg();if(!v){$('t-dinheiro').focus();return}const mv={},at=Date.now();Object.keys(PI).forEach((p,i)=>{const x=cents($('t-'+p).value);if(x)mv[uid()+i]={k:'in',v:x,c:$('t-cat').value,p,to:'',n:'Total do dia',at:at+i}});
+$('tf').onsubmit=async e=>{e.preventDefault();const v=tMsg();if(!v){$('dTot').close();toast('Nenhum total preenchido.');return}const mv={},at=Date.now();Object.keys(PI).forEach((p,i)=>{const x=cents($('t-'+p).value);if(x)mv[uid()+i]={k:'in',v:x,c:$('t-cat').value,p,to:'',n:'Total do dia',at:at+i}});
   if(await saveDay({moves:mv})){$('dTot').close();toast(`${R(v)} em entradas lançados.`)}};
-$('xf').onsubmit=async e=>{e.preventDefault();const name=$('x-name').value.trim(),v=cents($('x-v').value),dd=+$('x-day').value,er=!name?['Dê um nome para a conta.','x-name']:!v?['Informe o valor.','x-v']:!(dd>=1&&dd<=31)?['O vencimento vai do dia 1 ao dia 31.','x-day']:null;if(er){$('xMsg').hidden=false;$('xMsg').textContent=er[0];$(er[1]).focus();return}
-  if(await saveFx(fxEd||uid(),{name,v,day:Math.floor(dd),c:$('x-c').value,to:$('x-to').value.trim()||name})){$('dFx').close();toast('Conta fixa salva.')}};
+$('xf').onsubmit=async e=>{e.preventDefault();const name=$('x-name').value.trim(),v=cents($('x-v').value),dd=Math.floor(+$('x-day').value||0);
+  if(await saveFx(fxEd||uid(),{name,v,day:dd>0?Math.min(31,dd):null,c:$('x-c').value,to:$('x-to').value.trim()||name})){$('dFx').close();toast('Conta fixa salva.')}};
 $('xDel').onclick=async()=>{const id=fxEd,f=shops[S].fixed[id],s=S;if(await saveFx(id,null)){$('dFx').close();toast('Conta fixa excluída.',()=>save('shops/'+s,{fixed:{[id]:f}}))}};
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=today().slice(0,7);if(b.dataset.tab)go({tab:b.dataset.tab});if(b.dataset.fx)openFx(b.dataset.fx);
   if(b.dataset.ok){const id=b.dataset.ok;saveFx(id,{ok:{[m]:!shops[S].fixed[id].ok?.[m]}})}
@@ -286,10 +289,10 @@ const saiu=m=>{demo=false;limpar();user=null;sess='fora';modo='entrar';try{local
 const novaSenha=()=>{sess='nova';modo='nova';S='';$('aSenha').value='';render();aviso('')};
 $('aTroca').onclick=()=>setModo(modo==='entrar'?'criar':'entrar');$('aEsq').onclick=()=>setModo('esqueci');$('aVer').onchange=e=>$('aSenha').type=e.target.checked?'text':'password';
 $('af').onsubmit=async e=>{e.preventDefault();const b=$('aGo'),mail=$('aMail').value.trim(),senha=$('aSenha').value,nome=$('aNome').value.trim();
-  const er=modo==='criar'&&!nome?['Informe o nome da barbearia.','aNome']:modo!=='nova'&&!/^\S+@\S+\.\S+$/.test(mail)?['Confira o e-mail digitado.','aMail']:modo!=='esqueci'&&!senha?['Informe a senha.','aSenha']:(modo==='criar'||modo==='nova')&&senha.length<8?['A senha precisa ter pelo menos 8 caracteres.','aSenha']:null;
+  const er=modo!=='nova'&&!/^\S+@\S+\.\S+$/.test(mail)?['Confira o e-mail digitado.','aMail']:modo!=='esqueci'&&!senha?['Informe a senha.','aSenha']:(modo==='criar'||modo==='nova')&&senha.length<8?['A senha precisa ter pelo menos 8 caracteres.','aSenha']:null;
   if(er){aviso(er[0],'risk');$(er[1]).focus();return}if(!Conta.ligado){aviso('O site ainda não está ligado ao Supabase.','risk');return}
   b.disabled=true;aviso('');try{if(modo==='entrar')await Conta.entrar(mail,senha);
-    else if(modo==='criar'){if(!await Conta.criar(mail,senha,nome)){setModo('entrar');aviso('Conta criada. Abra o e-mail que enviamos e toque no link para confirmar.')}}
+    else if(modo==='criar'){if(!await Conta.criar(mail,senha,nome||'Minha barbearia')){setModo('entrar');aviso('Conta criada. Abra o e-mail que enviamos e toque no link para confirmar.')}}
     else if(modo==='esqueci'){await Conta.esqueci(mail);aviso('Se este e-mail tiver conta, o link chega em alguns minutos.')}
     else{await Conta.trocarSenha(senha);sess='dentro';render();toast('Senha nova salva.')}$('aSenha').value=''}catch(x){aviso(Conta.erro(x),'risk')}finally{b.disabled=false}};
 $('sair').onclick=()=>Conta.sair();
