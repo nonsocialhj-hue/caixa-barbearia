@@ -80,7 +80,7 @@ nav button[aria-current=page]{border-color:#ff3b57}
     <button class="btn red" id="aGo"></button>
     <div class="lk"><button type="button" class="link" id="aTroca"></button><button type="button" class="link" id="aEsq">Esqueci a senha</button></div></form>
   <form id="startF" hidden novalidate><label>Nome da barbearia<input id="newShop" maxlength="50" autocomplete="off"></label>
-  <label>Troco que costuma ficar na gaveta<input id="newFloat" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+  <label hidden>Troco<input id="newFloat" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
   <button class="btn red">Criar e abrir o caixa</button></form>
   <button class="link" id="demoOn" hidden style="color:#fff">Ver primeiro com dados de exemplo</button></div>
 </div></section>
@@ -136,23 +136,25 @@ nav button[aria-current=page]{border-color:#ff3b57}
 .eq{display:grid;gap:0;margin:14px 0 0}.eq>*{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-weight:400;font-size:16px}
 .eq input{width:130px;text-align:end;font-weight:600}.eq .tot{border:0;font-weight:700}.eq .tot .num{font-size:38px}
 #cf{display:grid;gap:14px;margin-top:14px}#cf .p{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.sw{display:flex;align-items:center;gap:14px;cursor:pointer;min-height:52px;margin-bottom:22px;font-size:17px}.sw input{appearance:none;flex:none;width:54px;height:32px;min-height:0;padding:0;border-radius:99px;border:0;background:light-dark(#8c8c94,#5c5c64);position:relative;cursor:pointer;transition:background .15s}.sw input::after{content:"";position:absolute;inset:4px auto auto 4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked{background:var(--outb)}.sw input:checked::after{transform:translateX(22px)}.sw span{display:grid}
+#fech.sem .two>:last-child{max-width:620px}
 #counted{font:700 26px var(--cond);min-height:56px}
 .msg{padding:11px 15px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line)}.msg.warn{border-color:var(--ink)}.msg.risk{background:var(--riskb);border-color:var(--outb)}
 summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}.nt{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,128px),1fr));gap:10px}.nt label{grid-template-columns:62px minmax(0,1fr);align-items:center}
 .done{display:grid;gap:12px;margin-top:14px}.done dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}.done dd{margin:0;text-align:end;font-weight:600;overflow-wrap:anywhere}
 </style>
-<section class="band" id="fech"><div class="wrap two">
-  <div><h2>Dinheiro na gaveta</h2><div class="eq">
+<section class="band" id="fech"><div class="wrap"><label class="sw" id="gSw"><input type="checkbox" role="switch" id="gOn"><span>Conferir a gaveta<small>Opcional. Ligue para contar o dinheiro vivo no fim do dia.</small></span></label></div><div class="wrap two">
+  <div data-gv><h2>Dinheiro na gaveta</h2><div class="eq">
     <label>Começou o dia com<input id="opening" class="money" inputmode="numeric" autocomplete="off"></label>
     <div>+ Entrou em dinheiro<b class="num in" id="eIn"></b></div><div>− Saiu em dinheiro<b class="num out" id="eOut"></b></div>
     <div class="tot">Deve ter na gaveta<b class="num" id="eExp"></b></div></div>
     <p class="mut">Pix, cartão e boleto não passam pela gaveta, por isso ficam fora desta conta.</p></div>
   <div><h2 id="cfT">Fechar o caixa</h2>
-    <form id="cf" novalidate><label>Quanto você contou na gaveta?<input id="counted" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
-      <details id="ntBox"><summary>Contar por notas e moedas</summary><div class="nt" id="nts"></div></details>
-      <div id="cMsg" class="msg" aria-live="polite"></div>
-      <div class="p"><label>Fica de troco para amanhã<input id="leave" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
-      <label>O resto vai para<select id="sentTo"><option value="">Não informar</option><option>Banco</option><option>Cofre</option><option>Dono</option></select></label>
+    <form id="cf" novalidate><label data-gv>Quanto você contou na gaveta?<input id="counted" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+      <details id="ntBox" data-gv><summary>Contar por notas e moedas</summary><div class="nt" id="nts"></div></details>
+      <div id="cMsg" data-gv class="msg" aria-live="polite"></div>
+      <div class="p"><label data-gv>Fica de troco para amanhã<input id="leave" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label>
+      <label data-gv>O resto vai para<select id="sentTo"><option value="">Não informar</option><option>Banco</option><option>Cofre</option><option>Dono</option></select></label>
       <label>Quem fechou<input id="by" maxlength="40" autocomplete="off"></label>
       <label>Observação<input id="cNote" maxlength="200" autocomplete="off"></label></div>
       <button class="btn pri" id="cGo">Fechar o caixa do dia</button></form>
@@ -202,7 +204,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:end;padding:9px 8px;b
   <div><div class="hd in"><h2>De onde veio</h2></div><ul class="rows" id="mInc"></ul></div>
   <div><div class="hd in"><h2>Como os clientes pagaram</h2></div><ul class="rows" id="mPay"></ul></div>
 </div></section>
-<section class="band" style="background:var(--soft)"><div class="wrap"><h2 style="margin-bottom:12px">Fechamentos do mês</h2><table class="stack"><thead><tr><th>Dia</th><th>Entrou</th><th>Saiu</th><th>Sobrou</th><th>Gaveta</th><th>Levado para</th></tr></thead><tbody id="mTab"></tbody></table></div></section>
+<section class="band" style="background:var(--soft)"><div class="wrap"><h2 style="margin-bottom:12px">Fechamentos do mês</h2><table class="stack"><thead><tr><th>Dia</th><th>Entrou</th><th>Saiu</th><th>Sobrou</th><th id="thG">Gaveta</th><th id="thL">Levado para</th></tr></thead><tbody id="mTab"></tbody></table></div></section>
 <section class="band"><div class="wrap"><h2>Procurar lançamento</h2><label style="margin-top:12px;max-width:460px">Nome, tipo ou observação<input id="find" type="search" autocomplete="off"></label><ul class="rows" id="mFind"></ul></div></section>
 </div>
 
@@ -235,12 +237,12 @@ table{width:100%;border-collapse:collapse}th,td{text-align:end;padding:9px 8px;b
 </style>
 <div id="vAj" hidden>
 <section class="band"><div class="wrap"><form id="sf" novalidate>
-  <div><h2>Esta barbearia</h2><div class="gr"><label>Nome<input id="sName" maxlength="50" autocomplete="off"></label><label>Troco padrão na gaveta<input id="sFloat" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
+  <div><h2>Esta barbearia</h2><div class="gr"><label>Nome<input id="sName" maxlength="50" autocomplete="off"></label><label data-gv>Troco padrão na gaveta<input id="sFloat" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
   <div><h2>Quando avisar</h2><p class="mut">Os valores iniciais são um ponto de partida. Ajuste conforme a sua margem.</p><div class="gr">
     <label>Atenção quando sair mais de (%)<small>do que entrou em 30 dias</small><input id="sWarn" type="number" min="10" max="200"></label>
     <label>Risco quando sair mais de (%)<small>do que entrou em 30 dias</small><input id="sRisk" type="number" min="10" max="300"></label>
     <label>Retirada do dono até (%)<small>do que entrou em 30 dias</small><input id="sOwner" type="number" min="1" max="100"></label>
-    <label>Diferença aceita na gaveta<small>acima disso, destaca em vermelho</small><input id="sTol" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
+    <label data-gv>Diferença aceita na gaveta<small>acima disso, destaca em vermelho</small><input id="sTol" class="money" inputmode="numeric" autocomplete="off"></label></div></div>
   <div><h2>Limite de gasto por mês</h2><p class="mut">O app avisa ao chegar em 80% e ao passar do limite.</p><div class="gr" id="sLim"></div></div>
   <div><button class="btn pri">Salvar ajustes</button></div>
 </form></div></section>
@@ -275,7 +277,7 @@ dialog{scroll-padding-bottom:180px}@media(max-width:480px){.chips{gap:6px}.chips
   <div class="foot"><button class="btn pri" id="mSave">Salvar</button><button type="button" class="btn" id="mMore">Salvar e lançar outra</button><button type="button" class="btn" id="mDel">Excluir</button></div></div>
 </form></dialog>
 <dialog id="dTot" aria-labelledby="tT"><form id="tf" class="df" novalidate><div class="h"><h2 id="tT">Totais do dia</h2><button type="button" class="btn" data-x>Fechar</button></div>
-  <p class="mut">Olhe o total de cada forma de pagamento na maquininha e na gaveta. Preencha só o que teve.</p>
+  <p class="mut">Olhe o total de cada forma de pagamento na maquininha e no dinheiro. Preencha só o que teve.</p>
   <div class="gr" style="margin:0"><label>Dinheiro<input id="t-dinheiro" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Pix<input id="t-pix" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Débito<input id="t-debito" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label><label>Crédito<input id="t-credito" class="money" inputmode="numeric" placeholder="0,00" autocomplete="off"></label></div>
   <label>De onde veio<select id="t-cat"></select></label><div id="tMsg" class="msg" aria-live="polite"></div><button class="btn pri">Lançar entradas</button></form></dialog>
 <dialog id="dFx" aria-labelledby="xT"><form id="xf" class="df" novalidate><div class="h"><h2 id="xT">Conta fixa</h2><button type="button" class="btn" data-x>Fechar</button></div>
@@ -289,6 +291,6 @@ dialog{scroll-padding-bottom:180px}@media(max-width:480px){.chips{gap:6px}.chips
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="config.js?v=0d9ab51d"></script>
 <script src="conta.js?v=7d60fe47"></script>
-<script src="app.js?v=3ffd7545"></script>
+<script src="app.js?v=fdf2b7f5"></script>
 </body>
 </html>

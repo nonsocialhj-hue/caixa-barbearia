@@ -3,7 +3,7 @@
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CI={corte:'Cortes e barba',produto:'Venda de produtos',bar:'Bebidas e bar',plano:'Planos e assinaturas',outroin:'Outras entradas',troco:'Reforço de troco'};
 const CO={comissao:'Comissão de barbeiro',material:'Produtos e material',aluguel:'Aluguel',contas:'Luz, água e internet',salario:'Salários e ajudantes',manut:'Manutenção e equipamento',limpeza:'Limpeza e alimentação',mkt:'Divulgação',imposto:'Impostos e taxas',dono:'Retirada do dono',outroout:'Outros gastos',deposito:'Depósito no banco ou cofre'};
-const PI={dinheiro:'Dinheiro',pix:'Pix',debito:'Débito',credito:'Crédito'},PO={dinheiro:'Dinheiro da gaveta',pix:'Pix ou transferência',cartao:'Cartão',boleto:'Boleto'};
+const PI={dinheiro:'Dinheiro',pix:'Pix',debito:'Débito',credito:'Crédito'},PO={dinheiro:'Dinheiro',pix:'Pix ou transferência',cartao:'Cartão',boleto:'Boleto'};
 const HINT={comissao:'Qual barbeiro recebeu?',material:'Qual fornecedor ou loja?',aluguel:'Para quem foi pago?',contas:'Qual conta ou empresa?',salario:'Quem recebeu?',dono:'Quem retirou?',deposito:'Para qual banco ou cofre?'};
 // Troco e depósito só mudam o dinheiro de lugar: contam na gaveta, não como venda ou gasto.
 const NEUTRAL={troco:1,deposito:1},DEF={warn:75,risk:90,owner:25,tol:1000};
@@ -27,22 +27,23 @@ function sum(id,a,b){const r={in:0,out:0,cin:0,cout:0,cat:{},pay:{},dest:{},n:0,
       r[i?'in':'out']+=m.v;r.cat[m.c]=(r.cat[m.c]||0)+m.v;if(i)r.pay[m.p]=(r.pay[m.p]||0)+m.v;else{const k=(m.to||'').trim().toLowerCase();(r.dest[k]??={t:m.to,v:0,c:m.c}).v+=m.v}}}
   return r}
 function opening(id,d){const o=day(id,d);if(o.close)return o.close.opening||0;if(o.opening!=null)return o.opening;
-  const p=Object.keys(days[id]||{}).filter(x=>x<d&&days[id][x].close).sort().pop();return p?days[id][p].close.leave||0:shops[id]?.float||0}
+  const p=Object.keys(days[id]||{}).filter(x=>x<d&&days[id][x].close).sort().pop();return p&&days[id][p].close.gaveta!==false?days[id][p].close.leave||0:shops[id]?.float||0}
 const expected=(id,d)=>{const s=sum(id,d,d);return opening(id,d)+s.cin-s.cout};
 const pct=s=>s.in?s.out/s.in*100:s.out?999:0,pt=p=>p>=999?'sem entradas':Math.round(p)+'%';
 function health(id,d){const s=sum(id,add(d,-29),d),c=cfg(id),p=pct(s);let lv=!s.in&&!s.out?'none':p>=c.risk?'risk':p>=c.warn?'warn':'ok';const few=s.n<5;if(few&&lv==='risk')lv='warn';return{s,p,lv,few}}
+const gav=id=>shops[id]?.cfg?.gaveta??Object.values(days[id]||{}).some(o=>o.close?.counted!=null);
 function alerts(id,d){const a=[],c=cfg(id),h=health(id,d),t=sum(id,d,d),w=sum(id,add(d,-6),d),m=d.slice(0,7),ms=sum(id,m+'-01',d),push=(lv,t,x,go,tab)=>a.push({lv,t,x,go,tab});
   if(h.lv==='risk'||h.lv==='warn'){const top=Object.entries(h.s.cat).filter(([k])=>CO[k]).sort((x,y)=>y[1]-x[1])[0];
     push(h.lv,h.s.out>h.s.in?`Saiu ${R(h.s.out-h.s.in)} a mais do que entrou em 30 dias`:`${pt(h.p)} do que entrou em 30 dias já saiu`,`O maior gasto é ${CO[top[0]].toLowerCase()}, com ${R(top[1])}.`+(h.few?' Ainda há poucos dias lançados, então acompanhe.':''))}
-  const ex=expected(id,d);if(ex<0&&!day(id,d).close)push('risk',`A gaveta está negativa em ${R(-ex)}`,'Saiu mais dinheiro vivo do que havia. Confira o valor inicial ou se alguma saída foi por Pix.');
+  const ex=expected(id,d);if(ex<0&&gav(id)&&!day(id,d).close)push('risk',`A gaveta está negativa em ${R(-ex)}`,'Saiu mais dinheiro vivo do que havia. Confira o valor inicial ou se alguma saída foi por Pix.');
   if(w.n>=3&&w.out>w.in)push('risk','Os últimos 7 dias fecharam no vermelho',`Entrou ${R(w.in)} e saiu ${R(w.out)}.`);
   if(t.out>t.in&&t.out){const b=t.list.filter(x=>x.k==='out'&&!NEUTRAL[x.c]).sort((x,y)=>y.v-x.v)[0];push('warn','Neste dia saiu mais do que entrou',`A maior saída foi ${R(b.v)}${b.to?` para ${b.to}`:''} (${CO[b.c].toLowerCase()}).`)}
   for(const[k,l]of Object.entries(c.limits)){const v=ms.cat[k]||0;if(!l||!CO[k])continue;if(v>l)push('risk',`${CO[k]} passou do limite do mês`,`Já foram ${R(v)} de um limite de ${R(l)}.`);else if(v>=l*.8)push('warn',`${CO[k]} está perto do limite do mês`,`Já foram ${R(v)}. Restam ${R(l-v)}.`)}
   const pm=addM(m,-1),pe=mEnd(pm),same=pm+d.slice(7),ps=sum(id,pm+'-01',same<pe?same:pe);
   Object.entries(ms.cat).filter(([k,v])=>CO[k]&&k!=='dono'&&ps.cat[k]&&v>ps.cat[k]*1.3&&v-ps.cat[k]>=10000).sort((x,y)=>y[1]-ps.cat[y[0]]-x[1]+ps.cat[x[0]]).slice(0,2).forEach(([k,v])=>push('warn',`${CO[k]} subiu ${Math.round((v/ps.cat[k]-1)*100)}% em relação ao mês passado`,`Foram ${R(v)} até este dia, contra ${R(ps.cat[k])} no mesmo período.`));
   const ow=h.s.cat.dono||0;if(!h.few&&h.s.in&&ow/h.s.in*100>c.owner)push('warn',`A retirada do dono chegou a ${Math.round(ow/h.s.in*100)}% do que entrou`,`Foram ${R(ow)} em 30 dias. O combinado é até ${c.owner}%.`);
-  const cl=Object.keys(days[id]||{}).filter(x=>x<=d&&days[id][x].close).sort().slice(-7).map(x=>days[id][x].close.diff||0),bad=cl.filter(x=>x<-c.tol);if(bad.length>1)push('risk',`Faltou dinheiro na gaveta em ${bad.length} dos últimos ${cl.length} fechamentos`,`Somando, faltaram ${R(-bad.reduce((x,y)=>x+y,0))}.`);
-  const op=Object.keys(days[id]||{}).filter(x=>x<today()&&x!==d&&x>=add(today(),-30)&&!days[id][x].close&&moves(days[id][x]).length).sort();if(op.length)push('warn',op.length>1?`${op.length} dias ficaram sem fechar`:`O caixa de ${dShort(op[0])} ficou sem fechar`,'Feche para o troco do dia seguinte bater.',op[0]);
+  const cl=Object.keys(days[id]||{}).filter(x=>x<=d&&days[id][x].close).sort().slice(-7).map(x=>days[id][x].close.diff||0),bad=cl.filter(x=>x<-c.tol);if(gav(id)&&bad.length>1)push('risk',`Faltou dinheiro na gaveta em ${bad.length} dos últimos ${cl.length} fechamentos`,`Somando, faltaram ${R(-bad.reduce((x,y)=>x+y,0))}.`);
+  const op=Object.keys(days[id]||{}).filter(x=>x<today()&&x!==d&&x>=add(today(),-30)&&!days[id][x].close&&moves(days[id][x]).length).sort();if(op.length)push('warn',op.length>1?`${op.length} dias ficaram sem fechar`:`O caixa de ${dShort(op[0])} ficou sem fechar`,gav(id)?'Feche para o troco do dia seguinte bater.':'Feche quando quiser, para deixar o mês em dia.',op[0]);
   if(d===today()){bills(id).filter(b=>!b.done&&b.due&&b.left<=3).forEach(b=>push(b.left<0?'risk':'warn',b.left<0?`${b.name} está em atraso`:`${b.name} vence ${b.left?`em ${b.left} dia${b.left>1?'s':''}`:'hoje'}`,`${b.v?R(b.v):'Valor não informado'}, com vencimento em ${dShort(b.due)}.`,null,'contas'));
     const F=forecast(id);if(F&&F.net<0)push('risk',`No ritmo atual, o mês fecha com falta de ${R0(-F.net)}`,`A previsão é entrar ${R0(F.in)} e sair ${R0(F.out)}.`)}
   return a.sort((x,y)=>(y.lv==='risk')-(x.lv==='risk'))}
@@ -83,6 +84,7 @@ function render(){
   const sel=$('shopSel');if(document.activeElement!==sel||sel.options.length!==ids.length)sel.innerHTML=ids.map(i=>`<option value="${esc(i)}">${esc(shops[i].name)}</option>`).join('');sel.value=S;
   for(const b of $('tabs').children)b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
   $('vDia').hidden=tab!=='dia';$('vMes').hidden=tab!=='mes';$('vCo').hidden=tab!=='contas';$('vGr').hidden=tab!=='graficos';$('vAj').hidden=tab!=='ajustes';
+  const gv=gav(S);for(const e of document.querySelectorAll('[data-gv]'))e.hidden=!gv;$('fech').classList.toggle('sem',!gv);$('gOn').checked=gv;$('gSw').hidden=!!day(S,date).close;
   tab==='dia'?rDay():tab==='mes'?rMonth():tab==='contas'?rBills():tab==='graficos'?rGraf():rSet()}
 
 function rStart(){const fora=sess==='fora'||sess==='nova',T=$('startT'),P=$('startP');$('af').hidden=!fora;$('startF').hidden=!(sess==='dentro'&&loaded&&db);$('demoOn').hidden=sess==='nova'||sess==='espera'||sess==='dentro'&&!loaded;
@@ -107,7 +109,7 @@ function rDay(){const o=day(S,date),s=sum(S,date,date),h=health(S,date),c=cfg(S)
   $('lOut').innerHTML=O.sort((a,b)=>b.v-a.v).map(m=>mvRow(m,s.out)).join('')||none('Nenhuma saída lançada neste dia.');
   const op=opening(S,date),ex=op+s.cin-s.cout;setVal($('opening'),fm(op));$('opening').disabled=shut;$('eIn').textContent=fm(s.cin);$('eOut').textContent=fm(s.cout);$('eExp').textContent=R(ex);
   $('cf').hidden=shut;$('doneBox').hidden=!shut;$('cfT').textContent=shut?'Caixa fechado':'Fechar o caixa';
-  if(shut){const k=o.close,at=new Date(k.at||0);$('doneBox').innerHTML=`<div class="msg ${Math.abs(k.diff)>c.tol?'risk':''}"><b>${k.counted==null?'Fechado sem contar a gaveta':k.diff?(k.diff<0?'Faltaram ':'Sobraram ')+R(Math.abs(k.diff)):'A gaveta bateu certinho'}</b></div><dl><dt>Contado na gaveta</dt><dd>${k.counted==null?'Não informado':R(k.counted)}</dd><dt>Ficou de troco</dt><dd>${R(k.leave)}</dd><dt>Levado para</dt><dd>${k.sent?esc(k.sentTo||'Não informado')+', '+R(k.sent):'Nada retirado'}</dd><dt>Fechado em</dt><dd>${at.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${k.by?', por '+esc(k.by):''}</dd>${k.note?`<dt>Observação</dt><dd>${esc(k.note)}</dd>`:''}</dl><div class="foot"><button class="btn pri" id="copy">Copiar resumo para o WhatsApp</button><button class="btn" id="reopen">Reabrir para corrigir</button></div>`}
+  if(shut){const k=o.close,at=new Date(k.at||0);const semG=k.counted==null&&(k.gaveta===false||!gav(S));$('doneBox').innerHTML=`<div class="msg ${Math.abs(k.diff)>c.tol?'risk':''}"><b>${semG?`${s.out>s.in?'Faltaram':'Sobraram'} ${R(Math.abs(s.in-s.out))} no dia`:k.counted==null?'Fechado sem contar a gaveta':k.diff?(k.diff<0?'Faltaram ':'Sobraram ')+R(Math.abs(k.diff)):'A gaveta bateu certinho'}</b></div><dl>${semG?'':`<dt>Contado na gaveta</dt><dd>${k.counted==null?'Não informado':R(k.counted)}</dd><dt>Ficou de troco</dt><dd>${R(k.leave)}</dd><dt>Levado para</dt><dd>${k.sent?esc(k.sentTo||'Não informado')+', '+R(k.sent):'Nada retirado'}</dd>`}<dt>Fechado em</dt><dd>${at.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${k.by?', por '+esc(k.by):''}</dd>${k.note?`<dt>Observação</dt><dd>${esc(k.note)}</dd>`:''}</dl><div class="foot"><button class="btn pri" id="copy">Copiar resumo para o WhatsApp</button><button class="btn" id="reopen">Reabrir para corrigir</button></div>`}
   else{setVal($('by'),ls.get('caixa-by')||'');cMsg()}}
 
 function rBills(){const B=bills(S);$('cLeft').textContent=R(B.filter(b=>!b.done).reduce((q,b)=>q+b.v,0));$('cPaid').textContent=R(B.reduce((q,b)=>q+b.paid,0));const L=B.filter(b=>!b.done&&b.left<0).length;$('cLate').textContent=L;$('cLate').className=L?'out':'';
@@ -145,7 +147,8 @@ function rMonth(){const a=month+'-01',b=mEnd(month),t=today(),s=sum(S,a,b),cur=m
   $('mDest').innerHTML=Object.values(s.dest).sort((x,y)=>y.v-x.v).slice(0,8).map(x=>row(esc(x.t||'Sem destino'),CO[x.c]||'',fm(x.v),'out',x.v/s.out*100)).join('')||none('Nenhum destino neste mês.');
   $('mInc').innerHTML=E(CI).map(([k,v])=>row(CI[k],`${Math.round(v/s.in*100)}% das entradas`,fm(v),'in',v/s.in*100)).join('')||none('Nenhuma entrada neste mês.');
   $('mPay').innerHTML=Object.entries(s.pay).sort((x,y)=>y[1]-x[1]).map(([k,v])=>row(esc(PI[k]||'Não informado'),`${Math.round(v/s.in*100)}% das entradas`,fm(v),'in',v/s.in*100)).join('')||none('Nenhuma entrada neste mês.');
-  $('mTab').innerHTML=ds.filter(([d,x])=>x.n||day(S,d).close).reverse().map(([d,x])=>{const k=day(S,d).close,q=k?.diff||0;return[`<button class="link" data-go="${d}">${dShort(d)}</button>`,fm(x.in),fm(x.out),(x.in<x.out?'−':'')+fm(Math.abs(x.in-x.out)),k?(q?`<b class="${Math.abs(q)>cfg(S).tol?'out':''}">${q<0?'faltou':'sobrou'} ${fm(Math.abs(q))}</b>`:k.counted==null?'não contada':'certo'):'<b class="out">sem fechar</b>',k?(k.sent?esc(k.sentTo||'não informado')+' '+fm(k.sent):'ficou na gaveta'):'–']}).map(r=>'<tr>'+r.map((x,i)=>`<td data-l="${['Dia','Entrou','Saiu','Sobrou','Gaveta','Levado para'][i]}">${x}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="6" data-l="">Nenhum lançamento neste mês.</td></tr>';
+  const gm=gav(S);$('thG').textContent=gm?'Gaveta':'Caixa';$('thL').hidden=!gm;
+  $('mTab').innerHTML=ds.filter(([d,x])=>x.n||day(S,d).close).reverse().map(([d,x])=>{const k=day(S,d).close,q=k?.diff||0;return[`<button class="link" data-go="${d}">${dShort(d)}</button>`,fm(x.in),fm(x.out),(x.in<x.out?'−':'')+fm(Math.abs(x.in-x.out)),...(gm?[k?(q?`<b class="${Math.abs(q)>cfg(S).tol?'out':''}">${q<0?'faltou':'sobrou'} ${fm(Math.abs(q))}</b>`:k.counted==null?'não contada':'certo'):'<b class="out">sem fechar</b>',k?(k.sent?esc(k.sentTo||'não informado')+' '+fm(k.sent):'ficou na gaveta'):'–']:[k?'fechado':'<b class="out">sem fechar</b>'])]}).map(r=>'<tr>'+r.map((x,i)=>`<td data-l="${['Dia','Entrou','Saiu','Sobrou',gm?'Gaveta':'Caixa','Levado para'][i]}">${x}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="6" data-l="">Nenhum lançamento neste mês.</td></tr>';
   rFind(s)}
 function rFind(s=sum(S,month+'-01',mEnd(month))){const nz=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=nz($('find').value.trim());if(!q){$('mFind').innerHTML='';return}
   const l=s.list.filter(m=>nz([m.to,m.n,CO[m.c],CI[m.c]].join(' ')).includes(q)).sort((a,b)=>b.d<a.d?-1:1),t=l.reduce((x,m)=>x+(m.k==='in'?m.v:-m.v),0);
@@ -196,13 +199,13 @@ function go(o){if(o.shop){S=o.shop;ls.set('caixa-shop',S)}if(o.date){date=o.date
 const pick=n=>document.querySelector(`#mf input[name=${n}]:checked`)?.value;
 const chips=(o,n)=>Object.entries(o).map(([k,v])=>`<label><input type="radio" name="${n}" id="${n}-${k}" value="${k}"><span>${v}</span></label>`).join('');
 function openDlg(k,m,pre){kind=k;edit=m||null;fxId=(m||pre)?.fx||'';const q=m||pre;const out=k==='out';$('mf').className=out?'o':'';$('mT').textContent=(m?'Editar ':'Nova ')+(out?'saída':'entrada');$('mCatL').textContent=out?'Com o que foi gasto?':'De onde veio?';$('mPayL').textContent=out?'De onde saiu o dinheiro?':'Como foi pago?';
-  $('mCats').innerHTML=chips(out?CO:CI,'cat');$('mPays').innerHTML=chips(out?PO:PI,'pay');$('mVal').value=q?.v?fm(q.v):'';$('mDst').value=q?.to||'';$('mNote').value=q?.n||'';
+  $('mCats').innerHTML=chips(Object.fromEntries(Object.entries(out?CO:CI).filter(([x])=>gav(S)||!NEUTRAL[x]||x===q?.c)),'cat');$('mPays').innerHTML=chips(out?PO:PI,'pay');$('mVal').value=q?.v?fm(q.v):'';$('mDst').value=q?.to||'';$('mNote').value=q?.n||'';
   if(q||!out)$('cat-'+(q?.c||'corte')).checked=true;const pg=q?q.p:out?'':'dinheiro';if(pg)$('pay-'+pg).checked=true;
   $('dests').innerHTML=[...new Set(sum(S,'0','9').list.map(x=>x.to).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
   $('mDestL').hidden=!out;$('mDel').hidden=!m;$('mMore').hidden=!!q;$('mSave').className='btn '+(out?'red':'pri');$('mMsg').dataset.err='';dMsg();if(!$('dlg').open)$('dlg').showModal();$('mVal').focus()}
 function dMsg(err){const c=pick('cat'),e=$('mMsg');$('mPayF').hidden=!!NEUTRAL[c];$('mDestT').textContent=HINT[c]||'Para onde ou para quem foi?';let t=err||'',lv=err?'risk':'';
   const v=cents($('mVal').value);if(!err&&kind==='out'&&v&&c){const old=edit?.k==='out'&&!NEUTRAL[edit.c]?edit.v:0,cash=NEUTRAL[c]||pick('pay')==='dinheiro',has=expected(S,date)+(edit?.p==='dinheiro'?edit.v:0),f=cfg(S),lim=f.limits[c];
-    if(cash&&v>has){t=`A gaveta tem só ${R(Math.max(0,has))}. Confira se esta saída foi mesmo em dinheiro.`;lv='risk'}
+    if(gav(S)&&cash&&v>has){t=`A gaveta tem só ${R(Math.max(0,has))}. Confira se esta saída foi mesmo em dinheiro.`;lv='risk'}
     else if(!NEUTRAL[c]){const s=sum(S,add(date,-29),date),p=pct({in:s.in,out:s.out-old+v}),mc=(sum(S,date.slice(0,7)+'-01',date).cat[c]||0)-(edit?.c===c?edit.v:0)+v;
       if(lim&&mc>lim){t=`Com esta saída, ${CO[c].toLowerCase()} passa do limite do mês em ${R(mc-lim)}.`;lv='risk'}
       else if(s.in&&p>=f.warn){t=`Com esta saída, ${Math.round(p)}% do que entrou em 30 dias terá saído.`;lv=p>=f.risk?'risk':'warn'}}}
@@ -218,13 +221,14 @@ async function saveMove(more){const c=pick('cat')||(kind==='out'?'outroout':'out
 document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('money')){const n=cents(t.value);t.value=n||/0/.test(t.value)?fm(Math.min(n,9999999999)):''}
   if(t.closest('#cf,#sf')||t.id==='opening')t.dataset.dirty=1;if(t.id.startsWith('nt-')){const n=NT.reduce((q,v)=>q+v*Math.max(0,Math.floor(+$('nt-'+v).value||0)),0)+cents($('nt-m').value);$('counted').value=n?fm(n):''}if(t.closest('#tf'))tMsg();if(t.closest('#cf'))cMsg();if(t.closest('#mf'))dMsg();if(t.id==='find')rFind()});
 $('opening').addEventListener('change',async e=>{const v=cents(e.target.value);delete e.target.dataset.dirty;await saveDay({opening:v});render()});
+$('gOn').onchange=async e=>{const on=e.target.checked;if(await save('shops/'+S,{cfg:{gaveta:on}}))toast(on?'Conferência da gaveta ligada.':'Conferência da gaveta desligada.');render()};
 $('shopSel').onchange=e=>go({shop:e.target.value});$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){try{location.hash=t}catch{}go({tab:t})}};
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(['dia','contas','mes','graficos','ajustes'].includes(t)&&t!==tab)go({tab:t})});
 $('dPrev').onclick=()=>go({date:add(date,-1)});$('dNext').onclick=()=>go({date:add(date,1)});$('dNow').onclick=()=>go({date:today()});
 $('gPrev').onclick=()=>go({month:addM(month,-1)});$('gNext').onclick=()=>go({month:addM(month,1)});$('mPrev').onclick=()=>go({month:addM(month,-1)});$('mNext').onclick=()=>go({month:addM(month,1)});
 $('addIn').onclick=()=>openDlg('in');$('addOut').onclick=()=>openDlg('out');$('dkIn').onclick=()=>openDlg('in');$('dkOut').onclick=()=>openDlg('out');$('addTot').onclick=openTot;$('addFx').onclick=()=>openFx();$('alMore').onclick=()=>{allAl=!allAl;render()};
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
-for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>{$('fech').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('counted').focus({preventScroll:true})};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>{$('fech').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$(gav(S)?'counted':'cGo').focus({preventScroll:true})};
 $('mX').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg')&&!cents($('mVal').value))$('dlg').close()};
 // Tocar de novo numa opção marcada desmarca.
 let era=null;$('mf').addEventListener('pointerdown',e=>{const x=e.target.closest('.chips label')?.querySelector('input');era=x?.checked?x:null});$('mf').addEventListener('click',e=>{if(era&&e.target===era){era.checked=false;era=null;dMsg()}});
@@ -236,12 +240,12 @@ document.querySelector('main').addEventListener('click',async e=>{const b=e.targ
   if(b.id==='reopen'){const k=day(S,date).close,d=date,s=S;if(await saveDay({close:null}))toast('Caixa reaberto.',()=>saveDay({close:k},d,s))}
   if(b.id==='copy'){try{await navigator.clipboard.writeText(resumo());toast('Resumo copiado. É só colar na conversa.')}catch{toast('O navegador não deixou copiar.')}}});
 function resumo(){const k=day(S,date).close,s=sum(S,date,date),o=s.list.filter(m=>m.k==='out').sort((a,b)=>b.v-a.v),al=alerts(S,date).filter(a=>!a.go);
-  return[`*Fechamento ${shops[S].name}, ${dShort(date)}*`,`Entrou: ${R(s.in)}`,...Object.entries(s.pay).map(([p,v])=>`  ${PI[p]||'Pagamento não informado'}: ${R(v)}`),`Saiu: ${R(s.out)}`,...o.map(m=>`  ${m.to?`${m.to} (${CO[m.c]})`:CO[m.c]}: ${m.v?R(m.v):'sem valor'}`),`*Sobrou: ${R(s.in-s.out)}*`,`Gaveta: ${k.counted==null?'não contada':k.diff?(k.diff<0?'faltaram ':'sobraram ')+R(Math.abs(k.diff)):'bateu certo'}`,k.sent?`${k.sentTo?'Levado para '+k.sentTo:'Retirado da gaveta'}: ${R(k.sent)}`:'',k.note?`Obs.: ${k.note}`:'',...al.map(a=>`${a.lv==='risk'?'RISCO':'Atenção'}: ${a.t}`)].filter(Boolean).join('\n')}
-$('cf').onsubmit=async e=>{e.preventDefault();const ex=expected(S,date),tem=!!$('counted').value,temL=!!$('leave').value,n=tem?cents($('counted').value):null,note=$('cNote').value.trim(),s=sum(S,date,date);
+  return[`*Fechamento ${shops[S].name}, ${dShort(date)}*`,`Entrou: ${R(s.in)}`,...Object.entries(s.pay).map(([p,v])=>`  ${PI[p]||'Pagamento não informado'}: ${R(v)}`),`Saiu: ${R(s.out)}`,...o.map(m=>`  ${m.to?`${m.to} (${CO[m.c]})`:CO[m.c]}: ${m.v?R(m.v):'sem valor'}`),`*Sobrou: ${R(s.in-s.out)}*`,k.counted==null&&(k.gaveta===false||!gav(S))?'':`Gaveta: ${k.counted==null?'não contada':k.diff?(k.diff<0?'faltaram ':'sobraram ')+R(Math.abs(k.diff)):'bateu certo'}`,k.sent?`${k.sentTo?'Levado para '+k.sentTo:'Retirado da gaveta'}: ${R(k.sent)}`:'',k.note?`Obs.: ${k.note}`:'',...al.map(a=>`${a.lv==='risk'?'RISCO':'Atenção'}: ${a.t}`)].filter(Boolean).join('\n')}
+$('cf').onsubmit=async e=>{e.preventDefault();const ex=expected(S,date),g=gav(S),tem=g&&!!$('counted').value,temL=!!$('leave').value,n=tem?cents($('counted').value):null,note=$('cNote').value.trim(),s=sum(S,date,date);
   // Sem contagem, o app considera que a gaveta tem o valor esperado e não registra diferença.
-  const base=tem?n:Math.max(0,ex),lv=temL?cents($('leave').value):tem?0:base,diff=tem?n-ex:0;
+  const base=tem?n:Math.max(0,ex),lv=!g?0:temL?cents($('leave').value):tem?0:base,diff=tem?n-ex:0;
   const by=$('by').value.trim();ls.set('caixa-by',by);const b=$('cGo');b.disabled=true;
-  const ok=await saveDay({close:{at:Date.now(),counted:n,expected:ex,diff,leave:lv,sent:Math.max(0,base-lv),sentTo:$('sentTo').value,note,by,opening:opening(S,date),in:s.in,out:s.out}});b.disabled=false;if(ok){reset();render();toast('Caixa fechado.')}};
+  const ok=await saveDay({close:{at:Date.now(),counted:n,expected:ex,diff,leave:lv,sent:g?Math.max(0,base-lv):0,sentTo:g?$('sentTo').value:'',gaveta:g,note,by,opening:opening(S,date),in:s.in,out:s.out}});b.disabled=false;if(ok){reset();render();toast('Caixa fechado.')}};
 $('sf').onsubmit=async e=>{e.preventDefault();const nu=(i,d)=>{const v=$(i).value.trim();return v===''||!(+v>=0)?d:+v},w=nu('sWarn',DEF.warn),r=nu('sRisk',DEF.risk);
   const limits={};for(const k in CO)if(!NEUTRAL[k])limits[k]=cents($('lim-'+k).value);
   if(await save('shops/'+S,{name:$('sName').value.trim()||shops[S].name,float:cents($('sFloat').value),cfg:{warn:w,risk:r,owner:nu('sOwner',DEF.owner),tol:$('sTol').value?cents($('sTol').value):DEF.tol,limits}})){clean();render();toast('Ajustes salvos.')}};
